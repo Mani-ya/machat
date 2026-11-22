@@ -3996,35 +3996,35 @@ async function registerUser() {
     }
 }
 
-async function loginUser() {
-    const errEl = $('authError'), idEl = $('loginId'), btn = $('loginBtn');
-    if (!errEl || !idEl || !btn) return;
-    errEl.textContent = '';
+// async function loginUser() {
+//     const errEl = $('authError'), idEl = $('loginId'), btn = $('loginBtn');
+//     if (!errEl || !idEl || !btn) return;
+//     errEl.textContent = '';
 
-    if (!sb) { errEl.textContent = 'اتصال به سرور برقرار نیست'; return; }
-    const id = idEl.value.trim().toLowerCase();
+//     if (!sb) { errEl.textContent = 'اتصال به سرور برقرار نیست'; return; }
+//     const id = idEl.value.trim().toLowerCase();
 
-    if (!id) { errEl.textContent = 'شناسه را وارد کنید'; idEl.focus(); return; }
+//     if (!id) { errEl.textContent = 'شناسه را وارد کنید'; idEl.focus(); return; }
 
-    btn.classList.add('loading'); btn.disabled = true;
+//     btn.classList.add('loading'); btn.disabled = true;
 
-    try {
-        const result = await sb.from('profiles').select('*').eq('id', id).maybeSingle();
-        if (result.error) { errEl.textContent = 'خطا: ' + result.error.message; btn.classList.remove('loading'); btn.disabled = false; return; }
-        if (!result.data) { errEl.textContent = 'کاربری با این شناسه وجود ندارد'; btn.classList.remove('loading'); btn.disabled = false; return; }
-        if (!result.data.is_active) { errEl.textContent = 'حساب شما مسدود شده است'; btn.classList.remove('loading'); btn.disabled = false; return; }
+//     try {
+//         const result = await sb.from('profiles').select('*').eq('id', id).maybeSingle();
+//         if (result.error) { errEl.textContent = 'خطا: ' + result.error.message; btn.classList.remove('loading'); btn.disabled = false; return; }
+//         if (!result.data) { errEl.textContent = 'کاربری با این شناسه وجود ندارد'; btn.classList.remove('loading'); btn.disabled = false; return; }
+//         if (!result.data.is_active) { errEl.textContent = 'حساب شما مسدود شده است'; btn.classList.remove('loading'); btn.disabled = false; return; }
 
-        Storage.set('user_id', id);
-        STATE.currentUser = result.data;
-        STATE.isAuthenticated = true;
+//         Storage.set('user_id', id);
+//         STATE.currentUser = result.data;
+//         STATE.isAuthenticated = true;
 
-        toast('✅ خوش آمدید', 'success');
-        await enterApp();
-    } catch (e) {
-        errEl.textContent = 'خطای غیرمنتظره: ' + (e.message || 'نامشخص');
-        btn.classList.remove('loading'); btn.disabled = false;
-    }
-}
+//         toast('✅ خوش آمدید', 'success');
+//         await enterApp();
+//     } catch (e) {
+//         errEl.textContent = 'خطای غیرمنتظره: ' + (e.message || 'نامشخص');
+//         btn.classList.remove('loading'); btn.disabled = false;
+//     }
+//}
 
 async function enterApp() {
     try {
@@ -10000,7 +10000,7 @@ function verifyAllFunctions() {
         // بخش ۴
         'openLockSettings', 'setupNewPin', 'saveNewPin', 'setupChangePin',
         'confirmChangePin', 'addBiometric', 'removeBiometric', 'disableLock',
-        'authenticateBiometric', 'switchAuthTab', 'registerUser', 'loginUser',
+        'authenticateBiometric', 'switchAuthTab', 'registerUser', /*'loginUser',*/
         'enterApp', 'logout', 'showAuthScreen', 'showAppScreen',
         'openAdminPanel', 'setupEventListeners', 'bootstrap',
         // بخش ۵
