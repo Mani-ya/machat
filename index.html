@@ -10,7 +10,7 @@
     <meta name="format-detection" content="telephone=no">
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
-    <title>HideGram</title>
+    <title>پیام‌رسان حرفه‌ای</title>
     <script src="./supabase.min.js"></script>
     <style>
         /* ═══════════════════════════════════════════════════════════════
@@ -2393,6 +2393,136 @@
                 transition-duration: 0.01ms !important;
             }
         }
+        /* ═══════════════════════════════════════════════════════════════
+   تماس صوتی و تصویری (WebRTC)
+   ═══════════════════════════════════════════════════════════════ */
+.call-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 15, 22, 0.96);
+    z-index: 9500;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 16px max(24px, env(safe-area-inset-bottom));
+    color: #fff;
+}
+
+.call-modal.active {
+    display: flex;
+}
+
+.call-header {
+    text-align: center;
+    z-index: 2;
+}
+
+.call-peer-name {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.call-status-text {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.call-media-stage {
+    position: relative;
+    width: 100%;
+    max-width: 720px;
+    flex: 1;
+    margin: 16px 0;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: #111827;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#remoteVideo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+}
+
+#remoteVideo.visible {
+    display: block;
+}
+
+#localVideo {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    width: 130px;
+    height: 180px;
+    border-radius: var(--radius-md);
+    object-fit: cover;
+    border: 2px solid var(--accent);
+    background: #1f2937;
+    display: none;
+    z-index: 3;
+}
+
+#localVideo.visible {
+    display: block;
+}
+
+.call-avatar-placeholder {
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    font-weight: 700;
+}
+
+.call-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    z-index: 2;
+    flex-wrap: wrap;
+}
+
+.call-ctrl-btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: #fff;
+    font-size: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.call-ctrl-btn.muted {
+    background: var(--warning);
+    color: #000;
+}
+
+.call-ctrl-btn.hangup {
+    background: var(--danger);
+    color: #fff;
+    width: 64px;
+    height: 64px;
+}
+
+.call-ctrl-btn.accept {
+    background: var(--success);
+    color: #fff;
+    width: 64px;
+    height: 64px;
+}
     </style>
 </head>
 <body>
@@ -2410,15 +2540,15 @@
 <div id="authScreen" role="dialog" aria-labelledby="authTitle">
     <div class="auth-box">
         <span class="auth-logo" aria-hidden="true">💬</span>
-        <h1 class="auth-title" id="authTitle">هاید گرام</h1>
+        <h1 class="auth-title" id="authTitle">پیام‌رسان حرفه‌ای</h1>
         <p class="auth-subtitle">ارتباط امن، سریع و رایگان با دوستان</p>
 
         <div class="auth-tabs" role="tablist">
             <div class="auth-tab active" data-tab="register" role="tab" aria-selected="true"
                  onclick="switchAuthTab('register', this)">ثبت‌نام</div>
            <div class="auth-tab" data-tab="login" role="tab" aria-selected="false"
-                 onclick="switchAuthTab('login', this)">ورود</div> 
-        </div>
+                 onclick="switchAuthTab('login', this)">ورود</div>
+        </div> 
 
         <!-- ─── فرم ثبت‌نام ─── -->
         <div id="registerForm">
@@ -2442,7 +2572,7 @@
         </div>
 
         <!-- ─── فرم ورود ─── -->
-        <div id="loginForm" class="hidden">
+         <div id="loginForm" class="hidden">
             <div class="field-group">
                 <input type="text" id="loginId" class="input"
                        placeholder="شناسه شما"
@@ -2452,7 +2582,7 @@
             <button class="btn btn-block btn-lg" id="loginBtn" onclick="loginUser()">
                 ورود به حساب
             </button>
-        </div>
+        </div> 
 
         <div id="authError" class="auth-error" role="alert"></div>
     </div>
@@ -2578,6 +2708,12 @@
                 <div class="chat-header-status" id="chatStatus">...</div>
             </div>
             <div class="chat-header-actions">
+                <button class="btn-icon" id="voiceCallBtn"
+                        onclick="startCall('audio')"
+                        title="تماس صوتی" aria-label="تماس صوتی">📞</button>
+                <button class="btn-icon" id="videoCallBtn"
+                        onclick="startCall('video')"
+                        title="تماس تصویری" aria-label="تماس تصویری">📹</button>
                 <button class="btn-icon" id="chatSearchBtn"
                         onclick="openChatSearch()"
                         title="جستجو در پیام‌ها" aria-label="جستجو">🔍</button>
@@ -3996,36 +4132,36 @@ async function registerUser() {
     }
 }
 
-// async function loginUser() {
-//     const errEl = $('authError'), idEl = $('loginId'), btn = $('loginBtn');
-//     if (!errEl || !idEl || !btn) return;
-//     errEl.textContent = '';
+/*async function loginUser() {
+    const errEl = $('authError'), idEl = $('loginId'), btn = $('loginBtn');
+    if (!errEl || !idEl || !btn) return;
+    errEl.textContent = '';
 
-//     if (!sb) { errEl.textContent = 'اتصال به سرور برقرار نیست'; return; }
-//     const id = idEl.value.trim().toLowerCase();
+    if (!sb) { errEl.textContent = 'اتصال به سرور برقرار نیست'; return; }
+    const id = idEl.value.trim().toLowerCase();
 
-//     if (!id) { errEl.textContent = 'شناسه را وارد کنید'; idEl.focus(); return; }
+    if (!id) { errEl.textContent = 'شناسه را وارد کنید'; idEl.focus(); return; }
 
-//     btn.classList.add('loading'); btn.disabled = true;
+    btn.classList.add('loading'); btn.disabled = true;
 
-//     try {
-//         const result = await sb.from('profiles').select('*').eq('id', id).maybeSingle();
-//         if (result.error) { errEl.textContent = 'خطا: ' + result.error.message; btn.classList.remove('loading'); btn.disabled = false; return; }
-//         if (!result.data) { errEl.textContent = 'کاربری با این شناسه وجود ندارد'; btn.classList.remove('loading'); btn.disabled = false; return; }
-//         if (!result.data.is_active) { errEl.textContent = 'حساب شما مسدود شده است'; btn.classList.remove('loading'); btn.disabled = false; return; }
+    try {
+        const result = await sb.from('profiles').select('*').eq('id', id).maybeSingle();
+        if (result.error) { errEl.textContent = 'خطا: ' + result.error.message; btn.classList.remove('loading'); btn.disabled = false; return; }
+        if (!result.data) { errEl.textContent = 'کاربری با این شناسه وجود ندارد'; btn.classList.remove('loading'); btn.disabled = false; return; }
+        if (!result.data.is_active) { errEl.textContent = 'حساب شما مسدود شده است'; btn.classList.remove('loading'); btn.disabled = false; return; }
 
-//         Storage.set('user_id', id);
-//         STATE.currentUser = result.data;
-//         STATE.isAuthenticated = true;
+        Storage.set('user_id', id);
+        STATE.currentUser = result.data;
+        STATE.isAuthenticated = true;
 
-//         toast('✅ خوش آمدید', 'success');
-//         await enterApp();
-//     } catch (e) {
-//         errEl.textContent = 'خطای غیرمنتظره: ' + (e.message || 'نامشخص');
-//         btn.classList.remove('loading'); btn.disabled = false;
-//     }
-//}
-
+        toast('✅ خوش آمدید', 'success');
+        await enterApp();
+    } catch (e) {
+        errEl.textContent = 'خطای غیرمنتظره: ' + (e.message || 'نامشخص');
+        btn.classList.remove('loading'); btn.disabled = false;
+    }
+}
+*/
 async function enterApp() {
     try {
         if (LockSystem.isEnabled()) {
@@ -5535,7 +5671,11 @@ function setupGlobalRealtimeChannel() {
         ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, function (payload) {
             if (payload.old && payload.old.id) handleMessagesDelete(payload.old.id);
         });
-
+        ch.on('broadcast', { event: 'webrtc-signal' }, function (response) {
+            if (response && response.payload && typeof handleCallSignal === 'function') {
+                handleCallSignal(response.payload);
+            }
+        });
         // ─── تایپینگ ───
         ch.on('broadcast', { event: 'typing' }, function (response) {
             handleTypingBroadcast(response.payload);
@@ -8920,6 +9060,9 @@ async function openBlockedUsersList() {
    ۱۰۰. پاکسازی منابع مدیا
    ═══════════════════════════════════════════════════════════════ */
 function cleanupMediaResources() {
+    if (typeof cleanupCall === 'function') {
+    cleanupCall();
+}
     if (STATE.mediaRecorder && STATE.mediaRecorder.state === 'recording') {
         try { STATE.mediaRecorder.stop(); } catch (e) {}
     }
@@ -10000,7 +10143,7 @@ function verifyAllFunctions() {
         // بخش ۴
         'openLockSettings', 'setupNewPin', 'saveNewPin', 'setupChangePin',
         'confirmChangePin', 'addBiometric', 'removeBiometric', 'disableLock',
-        'authenticateBiometric', 'switchAuthTab', 'registerUser', /*'loginUser',*/
+        'authenticateBiometric', 'switchAuthTab', 'registerUser',  /*'loginUser',*/
         'enterApp', 'logout', 'showAuthScreen', 'showAppScreen',
         'openAdminPanel', 'setupEventListeners', 'bootstrap',
         // بخش ۵
@@ -10157,10 +10300,467 @@ console.log(
     '%c💬 Chat App v' + APP_VERSION + ' — Loaded',
     'background:#5288c1;color:#fff;padding:6px 12px;border-radius:4px;font-size:14px;font-weight:bold'
 );
+/* ═══════════════════════════════════════════════════════════════
+   ماژول تماس صوتی و تصویری (WebRTC + Supabase Broadcast)
+   ═══════════════════════════════════════════════════════════════ */
+const CALL_CONFIG = {
+    iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+        // در صورت نیاز به عبور از NAT محدود یا شبکه داخلی/سرور اختصاصی، سرور TURN خود را اینجا اضافه کنید:
+        // { urls: 'turn:YOUR_TURN_IP:3478', username: '...', credential: '...' }
+    ]
+};
+
+const CALL_STATE = {
+    pc: null,
+    localStream: null,
+    remoteStream: null,
+    peerId: null,
+    peerName: '',
+    roomId: null,
+    callType: 'audio',      // 'audio' | 'video'
+    isIncoming: false,
+    isConnected: false,
+    isMicMuted: false,
+    isCamOff: false,
+    pendingOffer: null,
+    pendingCandidates: [],
+    callTimerInterval: null,
+    callSeconds: 0
+};
+
+function sendCallSignal(targetUserId, type, data) {
+    if (!STATE.globalRealtimeChannel || !STATE.currentUser || !targetUserId) return;
+    try {
+        STATE.globalRealtimeChannel.send({
+            type: 'broadcast',
+            event: 'webrtc-signal',
+            payload: {
+                to: targetUserId,
+                from: STATE.currentUser.id,
+                fromName: STATE.currentUser.display_name,
+                roomId: CALL_STATE.roomId || (STATE.currentRoom && STATE.currentRoom.roomId) || null,
+                type: type,
+                data: data || null
+            }
+        });
+    } catch (e) {
+        console.warn('[sendCallSignal]', e);
+    }
+}
+
+async function startCall(callType) {
+    if (!STATE.currentRoom || STATE.currentChatType !== 'private' || !STATE.currentRoom.otherUser) {
+        toast('تماس فعلاً فقط در چت خصوصی امکان‌پذیر است', 'warning');
+        return;
+    }
+    if (CALL_STATE.pc || CALL_STATE.isIncoming) {
+        toast('در حال حاضر تماس دیگری فعال است', 'warning');
+        return;
+    }
+
+    const peer = STATE.currentRoom.otherUser;
+    if (STATE.blockedUsers && STATE.blockedUsers.has(peer.id)) {
+        toast('امکان تماس با کاربر مسدودشده وجود ندارد', 'error');
+        return;
+    }
+
+    CALL_STATE.peerId = peer.id;
+    CALL_STATE.peerName = (STATE.nicknames && STATE.nicknames[peer.id]) || peer.display_name || peer.id;
+    CALL_STATE.roomId = STATE.currentRoom.roomId;
+    CALL_STATE.callType = callType === 'video' ? 'video' : 'audio';
+    CALL_STATE.isIncoming = false;
+    CALL_STATE.isConnected = false;
+
+    showCallModalUI({ incoming: false, statusText: 'در حال تماس...' });
+
+    try {
+        await acquireLocalMedia(CALL_STATE.callType);
+        createPeerConnection();
+
+        const offer = await CALL_STATE.pc.createOffer();
+        await CALL_STATE.pc.setLocalDescription(offer);
+
+        sendCallSignal(CALL_STATE.peerId, 'call-offer', {
+            sdp: offer,
+            callType: CALL_STATE.callType
+        });
+    } catch (e) {
+        console.error('[startCall]', e);
+        toast('خطا در دسترسی به میکروفون/دوربین یا شروع تماس', 'error');
+        cleanupCall();
+    }
+}
+
+async function handleCallSignal(payload) {
+    if (!payload || !STATE.currentUser || payload.to !== STATE.currentUser.id) return;
+
+    const { from, fromName, roomId, type, data } = payload;
+    if (!from || !type) return;
+
+    if (type === 'call-offer') {
+        if (!data || !data.sdp) return;
+        if (CALL_STATE.pc || CALL_STATE.isIncoming) {
+            sendCallSignal(from, 'call-busy', {});
+            return;
+        }
+        CALL_STATE.peerId = from;
+        CALL_STATE.peerName = (STATE.nicknames && STATE.nicknames[from]) || fromName || from;
+        CALL_STATE.roomId = roomId;
+        CALL_STATE.callType = data.callType === 'video' ? 'video' : 'audio';
+        CALL_STATE.isIncoming = true;
+        CALL_STATE.pendingOffer = data.sdp;
+        CALL_STATE.pendingCandidates = [];
+
+        if (typeof playNotificationSound === 'function') {
+            try { playNotificationSound(); } catch (e) {}
+        }
+        showCallModalUI({
+            incoming: true,
+            statusText: CALL_STATE.callType === 'video' ? 'تماس تصویری ورودی...' : 'تماس صوتی ورودی...'
+        });
+        return;
+    }
+
+    if (type === 'call-answer') {
+        if (!CALL_STATE.pc || from !== CALL_STATE.peerId || !data || !data.sdp) return;
+        try {
+            await CALL_STATE.pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+            await flushPendingCandidates();
+            updateCallStatusText('در حال اتصال...');
+        } catch (e) {
+            console.error('[handleCallSignal:answer]', e);
+            cleanupCall();
+        }
+        return;
+    }
+
+    if (type === 'ice-candidate') {
+        if (!data || !data.candidate || from !== CALL_STATE.peerId) return;
+        try {
+            const cand = new RTCIceCandidate(data.candidate);
+            if (CALL_STATE.pc && CALL_STATE.pc.remoteDescription) {
+                await CALL_STATE.pc.addIceCandidate(cand);
+            } else {
+                CALL_STATE.pendingCandidates.push(cand);
+            }
+        } catch (e) {
+            console.warn('[handleCallSignal:ice]', e);
+        }
+        return;
+    }
+
+    if (type === 'call-reject') {
+        if (from === CALL_STATE.peerId) {
+            toast('تماس رد شد', 'info');
+            cleanupCall();
+        }
+        return;
+    }
+
+    if (type === 'call-busy') {
+        if (from === CALL_STATE.peerId) {
+            toast('کاربر در تماس دیگری است', 'warning');
+            cleanupCall();
+        }
+        return;
+    }
+
+    if (type === 'call-hangup') {
+        if (from === CALL_STATE.peerId) {
+            toast('تماس پایان یافت', 'info');
+            cleanupCall();
+        }
+    }
+}
+
+async function acceptIncomingCall() {
+    if (!CALL_STATE.isIncoming || !CALL_STATE.pendingOffer) return;
+
+    try {
+        CALL_STATE.isIncoming = false;
+        showCallModalUI({ incoming: false, statusText: 'در حال اتصال...' });
+
+        await acquireLocalMedia(CALL_STATE.callType);
+        createPeerConnection();
+
+        await CALL_STATE.pc.setRemoteDescription(new RTCSessionDescription(CALL_STATE.pendingOffer));
+        await flushPendingCandidates();
+
+        const answer = await CALL_STATE.pc.createAnswer();
+        await CALL_STATE.pc.setLocalDescription(answer);
+
+        sendCallSignal(CALL_STATE.peerId, 'call-answer', { sdp: answer });
+        CALL_STATE.pendingOffer = null;
+    } catch (e) {
+        console.error('[acceptIncomingCall]', e);
+        toast('خطا در پاسخ به تماس', 'error');
+        cleanupCall();
+    }
+}
+
+function rejectIncomingCall() {
+    if (CALL_STATE.peerId) {
+        sendCallSignal(CALL_STATE.peerId, 'call-reject', {});
+    }
+    cleanupCall();
+}
+
+function hangupCall(notifyPeer) {
+    if (notifyPeer && CALL_STATE.peerId) {
+        sendCallSignal(CALL_STATE.peerId, 'call-hangup', {});
+    }
+    cleanupCall();
+}
+
+async function acquireLocalMedia(callType) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('getUserMedia not supported');
+    }
+    const constraints = {
+        audio: { echoCancellation: true, noiseSuppression: true },
+        video: callType === 'video' ? { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } : false
+    };
+
+    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    CALL_STATE.localStream = stream;
+
+    const localVideo = $('localVideo');
+    if (localVideo && callType === 'video') {
+        localVideo.srcObject = stream;
+        localVideo.classList.add('visible');
+        localVideo.play().catch(function () {});
+    } else if (localVideo) {
+        localVideo.classList.remove('visible');
+    }
+}
+
+function createPeerConnection() {
+    const pc = new RTCPeerConnection(CALL_CONFIG);
+    CALL_STATE.pc = pc;
+    CALL_STATE.remoteStream = new MediaStream();
+
+    if (CALL_STATE.localStream) {
+        CALL_STATE.localStream.getTracks().forEach(function (track) {
+            pc.addTrack(track, CALL_STATE.localStream);
+        });
+    }
+
+    pc.ontrack = function (event) {
+        if (event.streams && event.streams[0]) {
+            event.streams[0].getTracks().forEach(function (track) {
+                if (!CALL_STATE.remoteStream.getTracks().some(function (t) { return t.id === track.id; })) {
+                    CALL_STATE.remoteStream.addTrack(track);
+                }
+            });
+        } else if (event.track) {
+            CALL_STATE.remoteStream.addTrack(event.track);
+        }
+
+        const remoteAudio = $('remoteAudio');
+        if (remoteAudio) {
+            remoteAudio.srcObject = CALL_STATE.remoteStream;
+            remoteAudio.play().catch(function () {});
+        }
+
+        const remoteVideo = $('remoteVideo');
+        if (remoteVideo && CALL_STATE.callType === 'video') {
+            remoteVideo.srcObject = CALL_STATE.remoteStream;
+            remoteVideo.classList.add('visible');
+            remoteVideo.play().catch(function () {});
+            const placeholder = $('callAvatarPlaceholder');
+            if (placeholder) placeholder.classList.add('hidden');
+        }
+    };
+
+    pc.onicecandidate = function (event) {
+        if (event.candidate && CALL_STATE.peerId) {
+            sendCallSignal(CALL_STATE.peerId, 'ice-candidate', { candidate: event.candidate });
+        }
+    };
+
+    pc.onconnectionstatechange = function () {
+        if (pc.connectionState === 'connected') {
+            CALL_STATE.isConnected = true;
+            startCallTimer();
+        } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected' || pc.connectionState === 'closed') {
+            cleanupCall();
+        }
+    };
+}
+
+async function flushPendingCandidates() {
+    if (!CALL_STATE.pc || !CALL_STATE.pc.remoteDescription) return;
+    while (CALL_STATE.pendingCandidates.length > 0) {
+        const c = CALL_STATE.pendingCandidates.shift();
+        try { await CALL_STATE.pc.addIceCandidate(c); } catch (e) {}
+    }
+}
+
+function toggleCallMic() {
+    if (!CALL_STATE.localStream) return;
+    const audioTrack = CALL_STATE.localStream.getAudioTracks()[0];
+    if (!audioTrack) return;
+    audioTrack.enabled = !audioTrack.enabled;
+    CALL_STATE.isMicMuted = !audioTrack.enabled;
+    const btn = $('toggleMicBtn');
+    if (btn) {
+        btn.classList.toggle('muted', CALL_STATE.isMicMuted);
+        btn.textContent = CALL_STATE.isMicMuted ? '🔇' : '🎤';
+    }
+}
+
+function toggleCallCamera() {
+    if (!CALL_STATE.localStream) return;
+    const videoTrack = CALL_STATE.localStream.getVideoTracks()[0];
+    if (!videoTrack) {
+        toast('این تماس صوتی است', 'info');
+        return;
+    }
+    videoTrack.enabled = !videoTrack.enabled;
+    CALL_STATE.isCamOff = !videoTrack.enabled;
+    const btn = $('toggleCamBtn');
+    if (btn) {
+        btn.classList.toggle('muted', CALL_STATE.isCamOff);
+        btn.textContent = CALL_STATE.isCamOff ? '📷' : '📹';
+    }
+}
+
+function startCallTimer() {
+    stopCallTimer();
+    CALL_STATE.callSeconds = 0;
+    CALL_STATE.callTimerInterval = setInterval(function () {
+        CALL_STATE.callSeconds++;
+        updateCallStatusText(formatDuration(CALL_STATE.callSeconds));
+    }, 1000);
+}
+
+function stopCallTimer() {
+    if (CALL_STATE.callTimerInterval) {
+        clearInterval(CALL_STATE.callTimerInterval);
+        CALL_STATE.callTimerInterval = null;
+    }
+}
+
+function showCallModalUI(opts) {
+    const modal = $('callModal');
+    const nameEl = $('callPeerName');
+    const placeholder = $('callAvatarPlaceholder');
+    const outCtrl = $('callControlsOutgoing');
+    const inCtrl = $('callControlsIncoming');
+    const remoteVideo = $('remoteVideo');
+    const localVideo = $('localVideo');
+    const micBtn = $('toggleMicBtn');
+    const camBtn = $('toggleCamBtn');
+
+    if (nameEl) nameEl.textContent = CALL_STATE.peerName || 'کاربر';
+    if (placeholder) {
+        placeholder.textContent = getInitials(CALL_STATE.peerName);
+        placeholder.classList.remove('hidden');
+    }
+    if (remoteVideo) {
+        remoteVideo.classList.remove('visible');
+        remoteVideo.srcObject = null;
+    }
+    if (localVideo) {
+        localVideo.classList.remove('visible');
+        localVideo.srcObject = null;
+    }
+    if (micBtn) {
+        micBtn.classList.remove('muted');
+        micBtn.textContent = '🎤';
+    }
+    if (camBtn) {
+        camBtn.classList.remove('muted');
+        camBtn.textContent = '📹';
+    }
+
+    if (outCtrl) outCtrl.classList.toggle('hidden', !!opts.incoming);
+    if (inCtrl) inCtrl.classList.toggle('hidden', !opts.incoming);
+
+    updateCallStatusText(opts.statusText || '');
+    if (modal) modal.classList.add('active');
+}
+
+function updateCallStatusText(text) {
+    const el = $('callStatusText');
+    if (el) el.textContent = text;
+}
+
+function cleanupCall() {
+    stopCallTimer();
+
+    if (CALL_STATE.localStream) {
+        CALL_STATE.localStream.getTracks().forEach(function (t) {
+            try { t.stop(); } catch (e) {}
+        });
+    }
+
+    if (CALL_STATE.pc) {
+        try { CALL_STATE.pc.close(); } catch (e) {}
+    }
+
+    CALL_STATE.pc = null;
+    CALL_STATE.localStream = null;
+    CALL_STATE.remoteStream = null;
+    CALL_STATE.peerId = null;
+    CALL_STATE.peerName = '';
+    CALL_STATE.roomId = null;
+    CALL_STATE.isIncoming = false;
+    CALL_STATE.isConnected = false;
+    CALL_STATE.isMicMuted = false;
+    CALL_STATE.isCamOff = false;
+    CALL_STATE.pendingOffer = null;
+    CALL_STATE.pendingCandidates = [];
+    CALL_STATE.callSeconds = 0;
+
+    const modal = $('callModal');
+    if (modal) modal.classList.remove('active');
+}
+
+Object.assign(window, {
+    sendCallSignal: sendCallSignal,
+    startCall: startCall,
+    handleCallSignal: handleCallSignal,
+    acceptIncomingCall: acceptIncomingCall,
+    rejectIncomingCall: rejectIncomingCall,
+    hangupCall: hangupCall,
+    toggleCallMic: toggleCallMic,
+    toggleCallCamera: toggleCallCamera,
+    cleanupCall: cleanupCall
+});
 
 // ═══════════════════════════════════════════════════════════════
 // ✅ پایان — کل index.html کامل شد
 // ═══════════════════════════════════════════════════════════════
 </script>
+<!-- ═══════════════════════════════════════════════════════════════
+     پنجره تماس صوتی و تصویری
+     ═══════════════════════════════════════════════════════════════ -->
+<div class="call-modal" id="callModal" role="dialog" aria-modal="true">
+    <div class="call-header">
+        <div class="call-peer-name" id="callPeerName">کاربر</div>
+        <div class="call-status-text" id="callStatusText">در حال برقراری تماس...</div>
+    </div>
+
+    <div class="call-media-stage">
+        <div class="call-avatar-placeholder" id="callAvatarPlaceholder">؟</div>
+        <video id="remoteVideo" autoplay playsinline></video>
+        <video id="localVideo" autoplay playsinline muted></video>
+        <audio id="remoteAudio" autoplay playsinline></audio>
+    </div>
+
+    <div class="call-controls" id="callControlsOutgoing">
+        <button type="button" class="call-ctrl-btn" id="toggleMicBtn" onclick="toggleCallMic()" title="میکروفون">🎤</button>
+        <button type="button" class="call-ctrl-btn" id="toggleCamBtn" onclick="toggleCallCamera()" title="دوربین">📹</button>
+        <button type="button" class="call-ctrl-btn hangup" onclick="hangupCall(true)" title="قطع تماس">📵</button>
+    </div>
+
+    <div class="call-controls hidden" id="callControlsIncoming">
+        <button type="button" class="call-ctrl-btn accept" onclick="acceptIncomingCall()" title="پاسخ">📞</button>
+        <button type="button" class="call-ctrl-btn hangup" onclick="rejectIncomingCall()" title="رد تماس">📵</button>
+    </div>
+</div>
 </body>
 </html>
