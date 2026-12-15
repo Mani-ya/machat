@@ -7309,7 +7309,7 @@ async function handleFileSelected(file, type) {
         }
 
         updateLoadingToast(loadingToast, 'در حال آپلود...');
-        const uploadedMedia = await uploadFileToStorage(fileToUpload, 'media');
+        const uploadedMedia = await uploadFileToStorage(fileToUpload, 'media', function (message) { updateLoadingToast(loadingToast, message); });
 
         updateLoadingToast(loadingToast, 'در حال ارسال...');
         await createAndSendMediaMessage({
@@ -7421,23 +7421,60 @@ function compressImage(file, maxDimension, quality) {
    ۸۳. آپلود به Storage
    ═══════════════════════════════════════════════════════════════ */
 // Returns the Storage URL and its metadata ID together, avoiding URL-keyed lookup races.
-async function uploadFileToStorage(file, folder) {
+async function reserveMediaQuotaWithCleanup(sessionToken, expectedBytes, onProgress) {
+    const reserveOnce = async function () {
+        const result = await sb.rpc('hg_media_reserve', {
+            p_session_token: sessionToken,
+            p_expected_bytes: expectedBytes
+        });
+        if (result.error) throw new Error(result.error.message || 'بررسی سهمیه ناموفق بود.');
+        return result.data || {};
+    };
+
+    let reservation = await reserveOnce();
+    if (reservation.ok && reservation.reservation_id) return reservation;
+    if (reservation.reason !== 'quota_exceeded') {
+        throw new Error(reservation.error || 'رزرو سهمیه ناموفق بود.');
+    }
+
+    // FIFO cleanup is server-side. The browser never receives the worker secret
+    // and cannot choose another user's ID; the server resolves ownership from sessionToken.
+    for (let round = 0; round < 3; round++) {
+        const available = Math.max(0, Number(reservation.available_bytes) || 0);
+        const bytesNeeded = Math.max(1, expectedBytes - available);
+        if (typeof onProgress === 'function') onProgress('سهمیه پر است؛ در حال آزادسازی فضای فایل‌های قدیمی...');
+
+        const cleanup = await sb.functions.invoke('hg-media-quota-cleanup', {
+            body: { session_token: sessionToken, bytes_needed: bytesNeeded }
+        });
+        if (cleanup.error) {
+            throw new Error('آزادسازی فضای ذخیره‌سازی انجام نشد: ' + (cleanup.error.message || 'خطای سرویس'));
+        }
+        const cleanupData = cleanup.data || {};
+        if (!cleanupData.ok) {
+            throw new Error(cleanupData.error || 'فایل قدیمیِ قابل حذف برای آزادسازی فضا پیدا نشد.');
+        }
+
+        if (typeof onProgress === 'function') onProgress('در حال بررسی فضای آزادشده...');
+        reservation = await reserveOnce();
+        if (reservation.ok && reservation.reservation_id) return reservation;
+        if (reservation.reason !== 'quota_exceeded') {
+            throw new Error(reservation.error || 'رزرو سهمیه پس از پاک‌سازی ناموفق بود.');
+        }
+    }
+
+    throw new Error('پس از حذف فایل‌های قدیمی هنوز فضای کافی آزاد نشده است. فایل کوچک‌تری انتخاب کنید یا بخشی از فایل‌ها را دستی حذف کنید.');
+}
+
+async function uploadFileToStorage(file, folder, onProgress) {
     if (!file) throw new Error('فایل نامعتبر');
     if (!STATE.currentUser) throw new Error('کاربر وارد نشده');
     const sessionToken = Storage.get('hg_session_token');
     if (!sessionToken) throw new Error('نشست ورود معتبر نیست؛ دوباره وارد شوید.');
 
-    // Reserve the exact browser-reported byte size before touching Storage.
-    // The database serializes reservations per account to prevent concurrent overbooking.
-    const reserve = await sb.rpc('hg_media_reserve', {
-        p_session_token: sessionToken,
-        p_expected_bytes: file.size
-    });
-    if (reserve.error) throw new Error(reserve.error.message || 'بررسی سهمیه ناموفق بود.');
-    const reservation = reserve.data || {};
-    if (!reservation.ok || !reservation.reservation_id) {
-        throw new Error(reservation.error || 'سهمیه ذخیره‌سازی کافی نیست.');
-    }
+    // Reserve quota first. If full, the server queues/deletes eligible old files,
+    // then this function retries the reservation before any new Storage upload.
+    const reservation = await reserveMediaQuotaWithCleanup(sessionToken, file.size, onProgress);
 
     const ext = (file.name || 'file').split('.').pop() || 'bin';
     const safeExt = ext.replace(/[^a-zA-Z0-9]/g, '').substring(0, 8) || 'bin';
@@ -7806,7 +7843,7 @@ async function uploadAndSendVoice(blob, duration, mimeType) {
         const fileName = 'voice_' + Date.now() + '.' + extension;
         const file = new File([blob], fileName, { type: baseMime });
 
-        const uploadedMedia = await uploadFileToStorage(file, 'voice');
+        const uploadedMedia = await uploadFileToStorage(file, 'voice', function (message) { updateLoadingToast(loadingToast, message); });
 
         await createAndSendMediaMessage({
             media_url: uploadedMedia.url,
