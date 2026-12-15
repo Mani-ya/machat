@@ -5928,8 +5928,10 @@ function buildMessageElement(msg) {
         html.push(buildContentHTML(msg.content));
     }
 
-    // ─── مدیا ───
-    if (msg.media_url) {
+    // ─── وضعیت فایل حذف‌شده؛ متن اصلی پیام دست‌نخورده می‌ماند ───
+    if (msg.media_unavailable) {
+        html.push('<div class="msg-media-unavailable" style="margin-top:7px;padding:9px 11px;border-radius:9px;background:var(--surface-2);color:var(--text-secondary);font-size:12px">📎 این فایل دیگر در دسترس نیست</div>');
+    } else if (msg.media_url) {
         html.push(buildMediaHTML(msg));
     }
 
@@ -7307,11 +7309,12 @@ async function handleFileSelected(file, type) {
         }
 
         updateLoadingToast(loadingToast, 'در حال آپلود...');
-        const publicUrl = await uploadFileToStorage(fileToUpload, 'media');
+        const uploadedMedia = await uploadFileToStorage(fileToUpload, 'media');
 
         updateLoadingToast(loadingToast, 'در حال ارسال...');
         await createAndSendMediaMessage({
-            media_url: publicUrl,
+            media_url: uploadedMedia.url,
+            media_id: uploadedMedia.mediaId,
             media_type: fileToUpload.type || file.type || 'application/octet-stream',
             media_duration: 0
         });
@@ -7417,6 +7420,7 @@ function compressImage(file, maxDimension, quality) {
 /* ═══════════════════════════════════════════════════════════════
    ۸۳. آپلود به Storage
    ═══════════════════════════════════════════════════════════════ */
+// Returns the Storage URL and its metadata ID together, avoiding URL-keyed lookup races.
 async function uploadFileToStorage(file, folder) {
     if (!file) throw new Error('فایل نامعتبر');
     if (!STATE.currentUser) throw new Error('کاربر وارد نشده');
@@ -7467,7 +7471,13 @@ async function uploadFileToStorage(file, folder) {
 
         const urlResult = sb.storage.from(STORAGE_BUCKET).getPublicUrl(path);
         if (!urlResult.data || !urlResult.data.publicUrl) throw new Error('دریافت لینک ناموفق');
-        return urlResult.data.publicUrl;
+        if (!commit.data.media_id) {
+            throw new Error('شناسه فایل در فهرست ذخیره‌سازی برگردانده نشد.');
+        }
+        return {
+            url: urlResult.data.publicUrl,
+            mediaId: commit.data.media_id
+        };
     } catch (error) {
         // Best-effort rollback: remove an uploaded object if metadata commit failed.
         if (uploaded) {
@@ -7545,6 +7555,29 @@ async function createAndSendMediaMessage(mediaData) {
     if (result.error) throw result.error;
 
     if (result.data) {
+        // Attach the exact metadata ID returned by this upload; do not infer it from the URL.
+        const mediaId = mediaData.media_id;
+        if (mediaId) {
+            const sessionToken = Storage.get('hg_session_token');
+            try {
+                const attach = await sb.rpc('hg_media_attach_message', {
+                    p_session_token: sessionToken,
+                    p_media_id: mediaId,
+                    p_message_table: 'messages',
+                    p_message_id: result.data.id
+                });
+                if (attach.error || !attach.data || !attach.data.ok) {
+                    console.error('[hg_media_attach_message]', attach.error || attach.data);
+                    toast('پیام ارسال شد؛ اما پیوند فایل با فهرست ذخیره‌سازی کامل نشد.', 'warning');
+                }
+            } catch (attachError) {
+                console.error('[hg_media_attach_message]', attachError);
+                toast('پیام ارسال شد؛ اما پیوند فایل با فهرست ذخیره‌سازی کامل نشد.', 'warning');
+            }
+        } else {
+            console.error('[hg_media_attach_message] media_id is missing from upload result');
+            toast('پیام ارسال شد؛ اما شناسه فایل برای ثبت ارتباط موجود نبود.', 'warning');
+        }
         appendMessageToDOM(result.data);
         ChatDB.saveMessage(result.data);
         scrollToBottom(true);
@@ -7773,10 +7806,11 @@ async function uploadAndSendVoice(blob, duration, mimeType) {
         const fileName = 'voice_' + Date.now() + '.' + extension;
         const file = new File([blob], fileName, { type: baseMime });
 
-        const publicUrl = await uploadFileToStorage(file, 'voice');
+        const uploadedMedia = await uploadFileToStorage(file, 'voice');
 
         await createAndSendMediaMessage({
-            media_url: publicUrl,
+            media_url: uploadedMedia.url,
+            media_id: uploadedMedia.mediaId,
             media_type: baseMime,
             media_duration: duration
         });
