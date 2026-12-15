@@ -10,7 +10,7 @@
     <meta name="format-detection" content="telephone=no">
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
-    <title>پیام‌رسان حرفه‌ای</title>
+    <title>HideGram</title>
     <script src="./supabase.min.js"></script>
     <style>
         /* ═══════════════════════════════════════════════════════════════
@@ -2393,136 +2393,6 @@
                 transition-duration: 0.01ms !important;
             }
         }
-        /* ═══════════════════════════════════════════════════════════════
-   تماس صوتی و تصویری (WebRTC)
-   ═══════════════════════════════════════════════════════════════ */
-.call-modal {
-    position: fixed;
-    inset: 0;
-    background: rgba(10, 15, 22, 0.96);
-    z-index: 9500;
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    padding: 24px 16px max(24px, env(safe-area-inset-bottom));
-    color: #fff;
-}
-
-.call-modal.active {
-    display: flex;
-}
-
-.call-header {
-    text-align: center;
-    z-index: 2;
-}
-
-.call-peer-name {
-    font-size: 20px;
-    font-weight: 700;
-    margin-bottom: 4px;
-}
-
-.call-status-text {
-    font-size: 13px;
-    color: var(--text-secondary);
-}
-
-.call-media-stage {
-    position: relative;
-    width: 100%;
-    max-width: 720px;
-    flex: 1;
-    margin: 16px 0;
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    background: #111827;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-#remoteVideo {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: none;
-}
-
-#remoteVideo.visible {
-    display: block;
-}
-
-#localVideo {
-    position: absolute;
-    bottom: 16px;
-    left: 16px;
-    width: 130px;
-    height: 180px;
-    border-radius: var(--radius-md);
-    object-fit: cover;
-    border: 2px solid var(--accent);
-    background: #1f2937;
-    display: none;
-    z-index: 3;
-}
-
-#localVideo.visible {
-    display: block;
-}
-
-.call-avatar-placeholder {
-    width: 112px;
-    height: 112px;
-    border-radius: 50%;
-    background: var(--accent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 40px;
-    font-weight: 700;
-}
-
-.call-controls {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    z-index: 2;
-    flex-wrap: wrap;
-}
-
-.call-ctrl-btn {
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: var(--surface-2);
-    color: #fff;
-    font-size: 22px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.call-ctrl-btn.muted {
-    background: var(--warning);
-    color: #000;
-}
-
-.call-ctrl-btn.hangup {
-    background: var(--danger);
-    color: #fff;
-    width: 64px;
-    height: 64px;
-}
-
-.call-ctrl-btn.accept {
-    background: var(--success);
-    color: #fff;
-    width: 64px;
-    height: 64px;
-}
     </style>
 </head>
 <body>
@@ -2540,15 +2410,15 @@
 <div id="authScreen" role="dialog" aria-labelledby="authTitle">
     <div class="auth-box">
         <span class="auth-logo" aria-hidden="true">💬</span>
-        <h1 class="auth-title" id="authTitle">پیام‌رسان حرفه‌ای</h1>
+        <h1 class="auth-title" id="authTitle">هاید گرام</h1>
         <p class="auth-subtitle">ارتباط امن، سریع و رایگان با دوستان</p>
 
         <div class="auth-tabs" role="tablist">
             <div class="auth-tab active" data-tab="register" role="tab" aria-selected="true"
                  onclick="switchAuthTab('register', this)">ثبت‌نام</div>
            <div class="auth-tab" data-tab="login" role="tab" aria-selected="false"
-                 onclick="switchAuthTab('login', this)">ورود</div>
-        </div> 
+                 onclick="switchAuthTab('login', this)">ورود</div> 
+        </div>
 
         <!-- ─── فرم ثبت‌نام ─── -->
         <div id="registerForm">
@@ -2563,8 +2433,23 @@
             <div class="field-group">
                 <input type="text" id="regName" class="input"
                        placeholder="نام نمایشی شما"
-                       maxlength="30" autocomplete="off"
+                       maxlength="30" autocomplete="name"
                        onkeypress="if(event.key==='Enter'){event.preventDefault();registerUser();}">
+            </div>
+            <div class="field-group">
+                <input type="password" id="regPassword" class="input"
+                       placeholder="رمز عبور (حداقل ۸ کاراکتر، حرف و عدد)"
+                       minlength="8" autocomplete="new-password" dir="ltr"
+                       onkeypress="if(event.key==='Enter'){event.preventDefault();registerUser();}">
+            </div>
+            <div class="field-group">
+                <input type="password" id="regPasswordConfirm" class="input"
+                       placeholder="تکرار رمز عبور" autocomplete="new-password" dir="ltr"
+                       onkeypress="if(event.key==='Enter'){event.preventDefault();registerUser();}">
+            </div>
+            <div class="field-group">
+                <input type="email" id="regRecoveryEmail" class="input"
+                       placeholder="ایمیل بازیابی (اختیاری)" autocomplete="email" dir="ltr">
             </div>
             <button class="btn btn-block btn-lg" id="registerBtn" onclick="registerUser()">
                 ایجاد حساب کاربری
@@ -2572,17 +2457,22 @@
         </div>
 
         <!-- ─── فرم ورود ─── -->
-         <div id="loginForm" class="hidden">
+        <div id="loginForm" class="hidden">
             <div class="field-group">
                 <input type="text" id="loginId" class="input"
                        placeholder="شناسه شما"
-                       autocomplete="off" inputmode="latin" dir="ltr"
+                       autocomplete="username" inputmode="latin" dir="ltr"
+                       onkeypress="if(event.key==='Enter'){event.preventDefault();loginUser();}">
+            </div>
+            <div class="field-group">
+                <input type="password" id="loginPassword" class="input"
+                       placeholder="رمز عبور" autocomplete="current-password" dir="ltr"
                        onkeypress="if(event.key==='Enter'){event.preventDefault();loginUser();}">
             </div>
             <button class="btn btn-block btn-lg" id="loginBtn" onclick="loginUser()">
                 ورود به حساب
             </button>
-        </div> 
+        </div>
 
         <div id="authError" class="auth-error" role="alert"></div>
     </div>
@@ -2708,12 +2598,6 @@
                 <div class="chat-header-status" id="chatStatus">...</div>
             </div>
             <div class="chat-header-actions">
-                <button class="btn-icon" id="voiceCallBtn"
-                        onclick="startCall('audio')"
-                        title="تماس صوتی" aria-label="تماس صوتی">📞</button>
-                <button class="btn-icon" id="videoCallBtn"
-                        onclick="startCall('video')"
-                        title="تماس تصویری" aria-label="تماس تصویری">📹</button>
                 <button class="btn-icon" id="chatSearchBtn"
                         onclick="openChatSearch()"
                         title="جستجو در پیام‌ها" aria-label="جستجو">🔍</button>
@@ -4093,75 +3977,122 @@ function switchAuthTab(tab, el) {
     if (errEl) errEl.textContent = '';
 }
 
+/* شناسهٔ تصادفی پایدار برای همین پروفایل مرورگر؛ بدون fingerprinting */
+function getHideGramDeviceId() {
+    const key = 'hidegram_device_id_v1';
+    let id = '';
+    try { id = localStorage.getItem(key) || ''; } catch (e) {}
+    if (/^[0-9a-f-]{36}$/i.test(id)) return id;
+    if (window.crypto && typeof crypto.randomUUID === 'function') id = crypto.randomUUID();
+    else {
+        const bytes = new Uint8Array(16);
+        if (!window.crypto || !crypto.getRandomValues) throw new Error('مرورگر شما تولید شناسه امن دستگاه را پشتیبانی نمی‌کند.');
+        crypto.getRandomValues(bytes);
+        id = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    }
+    try { localStorage.setItem(key, id); } catch (e) { throw new Error('ذخیره شناسه دستگاه ممکن نیست؛ دسترسی مرورگر به ذخیره‌سازی را فعال کنید.'); }
+    return id;
+}
+
+function getDeviceLabel() {
+    const ua = navigator.userAgent || '';
+    const platform = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'مرورگر وب';
+    return platform + ' / ' + (window.matchMedia && matchMedia('(display-mode: standalone)').matches ? 'PWA' : 'Browser');
+}
+
+function setAuthBusy(btn, busy) {
+    if (!btn) return;
+    btn.disabled = !!busy;
+    btn.classList.toggle('loading', !!busy);
+}
+
+function showAuthError(message) {
+    const el = $('authError');
+    if (el) el.textContent = message || '';
+}
+
 async function registerUser() {
-    const errEl = $('authError'), idEl = $('regId'), nameEl = $('regName'), btn = $('registerBtn');
-    if (!errEl || !idEl || !nameEl || !btn) return;
-    errEl.textContent = '';
-
-    if (!sb) { errEl.textContent = 'اتصال به سرور برقرار نیست'; return; }
-    const id = idEl.value.trim().toLowerCase(), name = nameEl.value.trim();
-
-    if (!id || !name) { errEl.textContent = 'لطفاً همه فیلدها را پر کنید'; return; }
-    if (!/^[a-z0-9_]{3,20}$/.test(id)) { errEl.textContent = 'شناسه باید ۳-۲۰ کاراکتر انگلیسی، عدد یا _ باشد'; idEl.focus(); return; }
-    if (name.length < 2) { errEl.textContent = 'نام نمایشی حداقل ۲ کاراکتر باشد'; nameEl.focus(); return; }
-    if (name.length > 30) { errEl.textContent = 'نام نمایشی حداکثر ۳۰ کاراکتر باشد'; return; }
-
-    btn.classList.add('loading'); btn.disabled = true;
-
+    const btn = $('registerBtn');
+    showAuthError('');
+    if (!sb) { showAuthError('اتصال به سرور برقرار نیست.'); return; }
+    const id = ($('regId')?.value || '').trim().toLowerCase();
+    const name = ($('regName')?.value || '').trim();
+    const password = $('regPassword')?.value || '';
+    const confirmPassword = $('regPasswordConfirm')?.value || '';
+    const recoveryEmail = ($('regRecoveryEmail')?.value || '').trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,24}$/.test(id)) { showAuthError('شناسه باید ۳ تا ۲۴ کاراکتر انگلیسی، عدد یا _ باشد.'); $('regId')?.focus(); return; }
+    if (name.length < 2 || name.length > 30) { showAuthError('نام نمایشی باید بین ۲ تا ۳۰ کاراکتر باشد.'); $('regName')?.focus(); return; }
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) { showAuthError('رمز باید حداقل ۸ کاراکتر و شامل حرف انگلیسی و عدد باشد.'); $('regPassword')?.focus(); return; }
+    if (password !== confirmPassword) { showAuthError('تکرار رمز عبور مطابقت ندارد.'); $('regPasswordConfirm')?.focus(); return; }
+    if (recoveryEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail)) { showAuthError('ایمیل بازیابی معتبر نیست.'); return; }
+    setAuthBusy(btn, true);
     try {
-        const role = (id === 'admin') ? 'admin' : 'user';
-        const result = await sb.from('profiles').insert({
-            id: id, display_name: name, role: role, is_active: true, last_seen: new Date().toISOString()
-        }).select().single();
-
-        if (result.error) {
-            if (result.error.code === '23505') errEl.textContent = 'این شناسه قبلاً استفاده شده';
-            else errEl.textContent = 'خطا: ' + result.error.message;
-            btn.classList.remove('loading'); btn.disabled = false; return;
-        }
-
-        Storage.set('user_id', id);
-        STATE.currentUser = result.data;
+        const deviceId = getHideGramDeviceId();
+        const { data, error } = await sb.rpc('hg_register_device', {
+            p_username: id, p_password: password, p_recovery_email: recoveryEmail || null,
+            p_device_name: getDeviceLabel(), p_device_id: deviceId, p_display_name: name
+        });
+        if (error) throw error;
+        if (!data || data.ok !== true) throw new Error(data?.error || 'ثبت‌نام انجام نشد.');
+        Storage.set('hg_session_token', data.session_token);
+        Storage.set('user_id', data.username);
+        const profile = await sb.from('profiles').select('*').eq('id', data.username).maybeSingle();
+        if (profile.error || !profile.data) throw new Error('حساب ایجاد شد، اما دریافت پروفایل کامل نشد. دوباره وارد شوید.');
+        if (!profile.data.is_active) throw new Error('این حساب غیرفعال است.');
+        STATE.currentUser = profile.data;
         STATE.isAuthenticated = true;
-
-        toast('✅ ثبت‌نام موفق', 'success');
+        $('regPassword').value = '';
+        $('regPasswordConfirm').value = '';
+        toast('ثبت‌نام موفق بود.', 'success');
         await enterApp();
     } catch (e) {
-        errEl.textContent = 'خطای غیرمنتظره: ' + (e.message || 'نامشخص');
-        btn.classList.remove('loading'); btn.disabled = false;
-    }
+        console.error('[registerUser]', e);
+        showAuthError(e.message || 'خطا در ثبت‌نام.');
+    } finally { setAuthBusy(btn, false); }
 }
 
-/*async function loginUser() {
-    const errEl = $('authError'), idEl = $('loginId'), btn = $('loginBtn');
-    if (!errEl || !idEl || !btn) return;
-    errEl.textContent = '';
-
-    if (!sb) { errEl.textContent = 'اتصال به سرور برقرار نیست'; return; }
-    const id = idEl.value.trim().toLowerCase();
-
-    if (!id) { errEl.textContent = 'شناسه را وارد کنید'; idEl.focus(); return; }
-
-    btn.classList.add('loading'); btn.disabled = true;
-
+async function loginUser() {
+    const btn = $('loginBtn');
+    showAuthError('');
+    if (!sb) { showAuthError('اتصال به سرور برقرار نیست.'); return; }
+    const id = ($('loginId')?.value || '').trim().toLowerCase();
+    const password = $('loginPassword')?.value || '';
+    if (!id || !password) { showAuthError('شناسه و رمز عبور را وارد کنید.'); return; }
+    setAuthBusy(btn, true);
     try {
-        const result = await sb.from('profiles').select('*').eq('id', id).maybeSingle();
-        if (result.error) { errEl.textContent = 'خطا: ' + result.error.message; btn.classList.remove('loading'); btn.disabled = false; return; }
-        if (!result.data) { errEl.textContent = 'کاربری با این شناسه وجود ندارد'; btn.classList.remove('loading'); btn.disabled = false; return; }
-        if (!result.data.is_active) { errEl.textContent = 'حساب شما مسدود شده است'; btn.classList.remove('loading'); btn.disabled = false; return; }
-
-        Storage.set('user_id', id);
-        STATE.currentUser = result.data;
+        const deviceId = getHideGramDeviceId();
+        const { data, error } = await sb.rpc('hg_login_device', {
+            p_username: id, p_password: password, p_device_name: getDeviceLabel(), p_device_id: deviceId
+        });
+        if (error) throw error;
+        if (!data || data.ok !== true) throw new Error(data?.error || 'ورود انجام نشد.');
+        Storage.set('hg_session_token', data.session_token);
+        Storage.set('user_id', data.username);
+        const profile = await sb.from('profiles').select('*').eq('id', data.username).maybeSingle();
+        if (profile.error || !profile.data) throw new Error('پروفایل حساب پیدا نشد.');
+        if (!profile.data.is_active) throw new Error('حساب شما غیرفعال شده است.');
+        STATE.currentUser = profile.data;
         STATE.isAuthenticated = true;
-
-        toast('✅ خوش آمدید', 'success');
+        $('loginPassword').value = '';
+        toast('خوش آمدید.', 'success');
         await enterApp();
     } catch (e) {
-        errEl.textContent = 'خطای غیرمنتظره: ' + (e.message || 'نامشخص');
-        btn.classList.remove('loading'); btn.disabled = false;
-    }
+        console.error('[loginUser]', e);
+        showAuthError(e.message || 'خطا در ورود.');
+    } finally { setAuthBusy(btn, false); }
 }
-*/
+
+async function validateStoredHideGramSession() {
+    const token = Storage.get('hg_session_token');
+    if (!token) return null;
+    const deviceId = getHideGramDeviceId();
+    const { data, error } = await sb.rpc('hg_validate_device_session', {
+        p_session_token: token, p_device_id: deviceId
+    });
+    if (error || !data || data.ok !== true) return null;
+    return data;
+}
+
 async function enterApp() {
     try {
         if (LockSystem.isEnabled()) {
@@ -4182,11 +4113,18 @@ async function logout() {
     if (!confirm('آیا می‌خواهید خارج شوید؟')) return;
     try {
         LockSystem.stopAutoLock();
+        const authToken = Storage.get('hg_session_token');
+        if (authToken && sb) {
+            try { await sb.rpc('hg_logout_device', { p_session_token: authToken }); }
+            catch (authError) { console.warn('[logout] server revoke failed:', authError); }
+        }
         if (STATE.activeChannel) { try { sb.removeChannel(STATE.activeChannel); } catch (e) {} STATE.activeChannel = null; }
         if (STATE.globalPresence) { try { sb.removeChannel(STATE.globalPresence); } catch (e) {} STATE.globalPresence = null; }
         if (STATE.presenceInterval) { clearInterval(STATE.presenceInterval); STATE.presenceInterval = null; }
         STATE.drafts = {};
         Storage.remove('user_id');
+        Storage.remove('hg_session_token');
+        // شناسه دستگاه عمداً حفظ می‌شود تا خروج، محدودیت یک حساب برای هر دستگاه را دور نزند.
         Storage.clear();
     } catch (e) { console.warn('[logout]', e); }
     location.reload();
@@ -4260,18 +4198,27 @@ async function bootstrap() {
 
     try { await ChatDB.init(); } catch (e) { console.warn('[bootstrap] ChatDB init failed:', e); }
 
-    const savedId = Storage.get('user_id');
-    if (!savedId) { showAuthScreen(); return; }
+    const savedToken = Storage.get('hg_session_token');
+    if (!savedToken) { showAuthScreen(); return; }
 
     try {
-        const result = await sb.from('profiles').select('*').eq('id', savedId).maybeSingle();
+        const authData = await validateStoredHideGramSession();
+        if (!authData || !authData.username) {
+            Storage.remove('hg_session_token');
+            Storage.remove('user_id');
+            showAuthScreen();
+            return;
+        }
+        const result = await sb.from('profiles').select('*').eq('id', authData.username).maybeSingle();
         if (result.error || !result.data) {
+            Storage.remove('hg_session_token');
             Storage.remove('user_id');
             showAuthScreen();
             return;
         }
         if (!result.data.is_active) {
-            alert('حساب شما مسدود شده است');
+            alert('حساب شما غیرفعال شده است');
+            Storage.remove('hg_session_token');
             Storage.remove('user_id');
             showAuthScreen();
             return;
@@ -5671,11 +5618,7 @@ function setupGlobalRealtimeChannel() {
         ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, function (payload) {
             if (payload.old && payload.old.id) handleMessagesDelete(payload.old.id);
         });
-        ch.on('broadcast', { event: 'webrtc-signal' }, function (response) {
-            if (response && response.payload && typeof handleCallSignal === 'function') {
-                handleCallSignal(response.payload);
-            }
-        });
+
         // ─── تایپینگ ───
         ch.on('broadcast', { event: 'typing' }, function (response) {
             handleTypingBroadcast(response.payload);
@@ -9060,9 +9003,6 @@ async function openBlockedUsersList() {
    ۱۰۰. پاکسازی منابع مدیا
    ═══════════════════════════════════════════════════════════════ */
 function cleanupMediaResources() {
-    if (typeof cleanupCall === 'function') {
-    cleanupCall();
-}
     if (STATE.mediaRecorder && STATE.mediaRecorder.state === 'recording') {
         try { STATE.mediaRecorder.stop(); } catch (e) {}
     }
@@ -10143,7 +10083,7 @@ function verifyAllFunctions() {
         // بخش ۴
         'openLockSettings', 'setupNewPin', 'saveNewPin', 'setupChangePin',
         'confirmChangePin', 'addBiometric', 'removeBiometric', 'disableLock',
-        'authenticateBiometric', 'switchAuthTab', 'registerUser',  /*'loginUser',*/
+        'authenticateBiometric', 'switchAuthTab', 'registerUser', 'loginUser',
         'enterApp', 'logout', 'showAuthScreen', 'showAppScreen',
         'openAdminPanel', 'setupEventListeners', 'bootstrap',
         // بخش ۵
@@ -10300,467 +10240,10 @@ console.log(
     '%c💬 Chat App v' + APP_VERSION + ' — Loaded',
     'background:#5288c1;color:#fff;padding:6px 12px;border-radius:4px;font-size:14px;font-weight:bold'
 );
-/* ═══════════════════════════════════════════════════════════════
-   ماژول تماس صوتی و تصویری (WebRTC + Supabase Broadcast)
-   ═══════════════════════════════════════════════════════════════ */
-const CALL_CONFIG = {
-    iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' }
-        // در صورت نیاز به عبور از NAT محدود یا شبکه داخلی/سرور اختصاصی، سرور TURN خود را اینجا اضافه کنید:
-        // { urls: 'turn:YOUR_TURN_IP:3478', username: '...', credential: '...' }
-    ]
-};
-
-const CALL_STATE = {
-    pc: null,
-    localStream: null,
-    remoteStream: null,
-    peerId: null,
-    peerName: '',
-    roomId: null,
-    callType: 'audio',      // 'audio' | 'video'
-    isIncoming: false,
-    isConnected: false,
-    isMicMuted: false,
-    isCamOff: false,
-    pendingOffer: null,
-    pendingCandidates: [],
-    callTimerInterval: null,
-    callSeconds: 0
-};
-
-function sendCallSignal(targetUserId, type, data) {
-    if (!STATE.globalRealtimeChannel || !STATE.currentUser || !targetUserId) return;
-    try {
-        STATE.globalRealtimeChannel.send({
-            type: 'broadcast',
-            event: 'webrtc-signal',
-            payload: {
-                to: targetUserId,
-                from: STATE.currentUser.id,
-                fromName: STATE.currentUser.display_name,
-                roomId: CALL_STATE.roomId || (STATE.currentRoom && STATE.currentRoom.roomId) || null,
-                type: type,
-                data: data || null
-            }
-        });
-    } catch (e) {
-        console.warn('[sendCallSignal]', e);
-    }
-}
-
-async function startCall(callType) {
-    if (!STATE.currentRoom || STATE.currentChatType !== 'private' || !STATE.currentRoom.otherUser) {
-        toast('تماس فعلاً فقط در چت خصوصی امکان‌پذیر است', 'warning');
-        return;
-    }
-    if (CALL_STATE.pc || CALL_STATE.isIncoming) {
-        toast('در حال حاضر تماس دیگری فعال است', 'warning');
-        return;
-    }
-
-    const peer = STATE.currentRoom.otherUser;
-    if (STATE.blockedUsers && STATE.blockedUsers.has(peer.id)) {
-        toast('امکان تماس با کاربر مسدودشده وجود ندارد', 'error');
-        return;
-    }
-
-    CALL_STATE.peerId = peer.id;
-    CALL_STATE.peerName = (STATE.nicknames && STATE.nicknames[peer.id]) || peer.display_name || peer.id;
-    CALL_STATE.roomId = STATE.currentRoom.roomId;
-    CALL_STATE.callType = callType === 'video' ? 'video' : 'audio';
-    CALL_STATE.isIncoming = false;
-    CALL_STATE.isConnected = false;
-
-    showCallModalUI({ incoming: false, statusText: 'در حال تماس...' });
-
-    try {
-        await acquireLocalMedia(CALL_STATE.callType);
-        createPeerConnection();
-
-        const offer = await CALL_STATE.pc.createOffer();
-        await CALL_STATE.pc.setLocalDescription(offer);
-
-        sendCallSignal(CALL_STATE.peerId, 'call-offer', {
-            sdp: offer,
-            callType: CALL_STATE.callType
-        });
-    } catch (e) {
-        console.error('[startCall]', e);
-        toast('خطا در دسترسی به میکروفون/دوربین یا شروع تماس', 'error');
-        cleanupCall();
-    }
-}
-
-async function handleCallSignal(payload) {
-    if (!payload || !STATE.currentUser || payload.to !== STATE.currentUser.id) return;
-
-    const { from, fromName, roomId, type, data } = payload;
-    if (!from || !type) return;
-
-    if (type === 'call-offer') {
-        if (!data || !data.sdp) return;
-        if (CALL_STATE.pc || CALL_STATE.isIncoming) {
-            sendCallSignal(from, 'call-busy', {});
-            return;
-        }
-        CALL_STATE.peerId = from;
-        CALL_STATE.peerName = (STATE.nicknames && STATE.nicknames[from]) || fromName || from;
-        CALL_STATE.roomId = roomId;
-        CALL_STATE.callType = data.callType === 'video' ? 'video' : 'audio';
-        CALL_STATE.isIncoming = true;
-        CALL_STATE.pendingOffer = data.sdp;
-        CALL_STATE.pendingCandidates = [];
-
-        if (typeof playNotificationSound === 'function') {
-            try { playNotificationSound(); } catch (e) {}
-        }
-        showCallModalUI({
-            incoming: true,
-            statusText: CALL_STATE.callType === 'video' ? 'تماس تصویری ورودی...' : 'تماس صوتی ورودی...'
-        });
-        return;
-    }
-
-    if (type === 'call-answer') {
-        if (!CALL_STATE.pc || from !== CALL_STATE.peerId || !data || !data.sdp) return;
-        try {
-            await CALL_STATE.pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-            await flushPendingCandidates();
-            updateCallStatusText('در حال اتصال...');
-        } catch (e) {
-            console.error('[handleCallSignal:answer]', e);
-            cleanupCall();
-        }
-        return;
-    }
-
-    if (type === 'ice-candidate') {
-        if (!data || !data.candidate || from !== CALL_STATE.peerId) return;
-        try {
-            const cand = new RTCIceCandidate(data.candidate);
-            if (CALL_STATE.pc && CALL_STATE.pc.remoteDescription) {
-                await CALL_STATE.pc.addIceCandidate(cand);
-            } else {
-                CALL_STATE.pendingCandidates.push(cand);
-            }
-        } catch (e) {
-            console.warn('[handleCallSignal:ice]', e);
-        }
-        return;
-    }
-
-    if (type === 'call-reject') {
-        if (from === CALL_STATE.peerId) {
-            toast('تماس رد شد', 'info');
-            cleanupCall();
-        }
-        return;
-    }
-
-    if (type === 'call-busy') {
-        if (from === CALL_STATE.peerId) {
-            toast('کاربر در تماس دیگری است', 'warning');
-            cleanupCall();
-        }
-        return;
-    }
-
-    if (type === 'call-hangup') {
-        if (from === CALL_STATE.peerId) {
-            toast('تماس پایان یافت', 'info');
-            cleanupCall();
-        }
-    }
-}
-
-async function acceptIncomingCall() {
-    if (!CALL_STATE.isIncoming || !CALL_STATE.pendingOffer) return;
-
-    try {
-        CALL_STATE.isIncoming = false;
-        showCallModalUI({ incoming: false, statusText: 'در حال اتصال...' });
-
-        await acquireLocalMedia(CALL_STATE.callType);
-        createPeerConnection();
-
-        await CALL_STATE.pc.setRemoteDescription(new RTCSessionDescription(CALL_STATE.pendingOffer));
-        await flushPendingCandidates();
-
-        const answer = await CALL_STATE.pc.createAnswer();
-        await CALL_STATE.pc.setLocalDescription(answer);
-
-        sendCallSignal(CALL_STATE.peerId, 'call-answer', { sdp: answer });
-        CALL_STATE.pendingOffer = null;
-    } catch (e) {
-        console.error('[acceptIncomingCall]', e);
-        toast('خطا در پاسخ به تماس', 'error');
-        cleanupCall();
-    }
-}
-
-function rejectIncomingCall() {
-    if (CALL_STATE.peerId) {
-        sendCallSignal(CALL_STATE.peerId, 'call-reject', {});
-    }
-    cleanupCall();
-}
-
-function hangupCall(notifyPeer) {
-    if (notifyPeer && CALL_STATE.peerId) {
-        sendCallSignal(CALL_STATE.peerId, 'call-hangup', {});
-    }
-    cleanupCall();
-}
-
-async function acquireLocalMedia(callType) {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('getUserMedia not supported');
-    }
-    const constraints = {
-        audio: { echoCancellation: true, noiseSuppression: true },
-        video: callType === 'video' ? { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } : false
-    };
-
-    const stream = await navigator.mediaDevices.getUserMedia(constraints);
-    CALL_STATE.localStream = stream;
-
-    const localVideo = $('localVideo');
-    if (localVideo && callType === 'video') {
-        localVideo.srcObject = stream;
-        localVideo.classList.add('visible');
-        localVideo.play().catch(function () {});
-    } else if (localVideo) {
-        localVideo.classList.remove('visible');
-    }
-}
-
-function createPeerConnection() {
-    const pc = new RTCPeerConnection(CALL_CONFIG);
-    CALL_STATE.pc = pc;
-    CALL_STATE.remoteStream = new MediaStream();
-
-    if (CALL_STATE.localStream) {
-        CALL_STATE.localStream.getTracks().forEach(function (track) {
-            pc.addTrack(track, CALL_STATE.localStream);
-        });
-    }
-
-    pc.ontrack = function (event) {
-        if (event.streams && event.streams[0]) {
-            event.streams[0].getTracks().forEach(function (track) {
-                if (!CALL_STATE.remoteStream.getTracks().some(function (t) { return t.id === track.id; })) {
-                    CALL_STATE.remoteStream.addTrack(track);
-                }
-            });
-        } else if (event.track) {
-            CALL_STATE.remoteStream.addTrack(event.track);
-        }
-
-        const remoteAudio = $('remoteAudio');
-        if (remoteAudio) {
-            remoteAudio.srcObject = CALL_STATE.remoteStream;
-            remoteAudio.play().catch(function () {});
-        }
-
-        const remoteVideo = $('remoteVideo');
-        if (remoteVideo && CALL_STATE.callType === 'video') {
-            remoteVideo.srcObject = CALL_STATE.remoteStream;
-            remoteVideo.classList.add('visible');
-            remoteVideo.play().catch(function () {});
-            const placeholder = $('callAvatarPlaceholder');
-            if (placeholder) placeholder.classList.add('hidden');
-        }
-    };
-
-    pc.onicecandidate = function (event) {
-        if (event.candidate && CALL_STATE.peerId) {
-            sendCallSignal(CALL_STATE.peerId, 'ice-candidate', { candidate: event.candidate });
-        }
-    };
-
-    pc.onconnectionstatechange = function () {
-        if (pc.connectionState === 'connected') {
-            CALL_STATE.isConnected = true;
-            startCallTimer();
-        } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected' || pc.connectionState === 'closed') {
-            cleanupCall();
-        }
-    };
-}
-
-async function flushPendingCandidates() {
-    if (!CALL_STATE.pc || !CALL_STATE.pc.remoteDescription) return;
-    while (CALL_STATE.pendingCandidates.length > 0) {
-        const c = CALL_STATE.pendingCandidates.shift();
-        try { await CALL_STATE.pc.addIceCandidate(c); } catch (e) {}
-    }
-}
-
-function toggleCallMic() {
-    if (!CALL_STATE.localStream) return;
-    const audioTrack = CALL_STATE.localStream.getAudioTracks()[0];
-    if (!audioTrack) return;
-    audioTrack.enabled = !audioTrack.enabled;
-    CALL_STATE.isMicMuted = !audioTrack.enabled;
-    const btn = $('toggleMicBtn');
-    if (btn) {
-        btn.classList.toggle('muted', CALL_STATE.isMicMuted);
-        btn.textContent = CALL_STATE.isMicMuted ? '🔇' : '🎤';
-    }
-}
-
-function toggleCallCamera() {
-    if (!CALL_STATE.localStream) return;
-    const videoTrack = CALL_STATE.localStream.getVideoTracks()[0];
-    if (!videoTrack) {
-        toast('این تماس صوتی است', 'info');
-        return;
-    }
-    videoTrack.enabled = !videoTrack.enabled;
-    CALL_STATE.isCamOff = !videoTrack.enabled;
-    const btn = $('toggleCamBtn');
-    if (btn) {
-        btn.classList.toggle('muted', CALL_STATE.isCamOff);
-        btn.textContent = CALL_STATE.isCamOff ? '📷' : '📹';
-    }
-}
-
-function startCallTimer() {
-    stopCallTimer();
-    CALL_STATE.callSeconds = 0;
-    CALL_STATE.callTimerInterval = setInterval(function () {
-        CALL_STATE.callSeconds++;
-        updateCallStatusText(formatDuration(CALL_STATE.callSeconds));
-    }, 1000);
-}
-
-function stopCallTimer() {
-    if (CALL_STATE.callTimerInterval) {
-        clearInterval(CALL_STATE.callTimerInterval);
-        CALL_STATE.callTimerInterval = null;
-    }
-}
-
-function showCallModalUI(opts) {
-    const modal = $('callModal');
-    const nameEl = $('callPeerName');
-    const placeholder = $('callAvatarPlaceholder');
-    const outCtrl = $('callControlsOutgoing');
-    const inCtrl = $('callControlsIncoming');
-    const remoteVideo = $('remoteVideo');
-    const localVideo = $('localVideo');
-    const micBtn = $('toggleMicBtn');
-    const camBtn = $('toggleCamBtn');
-
-    if (nameEl) nameEl.textContent = CALL_STATE.peerName || 'کاربر';
-    if (placeholder) {
-        placeholder.textContent = getInitials(CALL_STATE.peerName);
-        placeholder.classList.remove('hidden');
-    }
-    if (remoteVideo) {
-        remoteVideo.classList.remove('visible');
-        remoteVideo.srcObject = null;
-    }
-    if (localVideo) {
-        localVideo.classList.remove('visible');
-        localVideo.srcObject = null;
-    }
-    if (micBtn) {
-        micBtn.classList.remove('muted');
-        micBtn.textContent = '🎤';
-    }
-    if (camBtn) {
-        camBtn.classList.remove('muted');
-        camBtn.textContent = '📹';
-    }
-
-    if (outCtrl) outCtrl.classList.toggle('hidden', !!opts.incoming);
-    if (inCtrl) inCtrl.classList.toggle('hidden', !opts.incoming);
-
-    updateCallStatusText(opts.statusText || '');
-    if (modal) modal.classList.add('active');
-}
-
-function updateCallStatusText(text) {
-    const el = $('callStatusText');
-    if (el) el.textContent = text;
-}
-
-function cleanupCall() {
-    stopCallTimer();
-
-    if (CALL_STATE.localStream) {
-        CALL_STATE.localStream.getTracks().forEach(function (t) {
-            try { t.stop(); } catch (e) {}
-        });
-    }
-
-    if (CALL_STATE.pc) {
-        try { CALL_STATE.pc.close(); } catch (e) {}
-    }
-
-    CALL_STATE.pc = null;
-    CALL_STATE.localStream = null;
-    CALL_STATE.remoteStream = null;
-    CALL_STATE.peerId = null;
-    CALL_STATE.peerName = '';
-    CALL_STATE.roomId = null;
-    CALL_STATE.isIncoming = false;
-    CALL_STATE.isConnected = false;
-    CALL_STATE.isMicMuted = false;
-    CALL_STATE.isCamOff = false;
-    CALL_STATE.pendingOffer = null;
-    CALL_STATE.pendingCandidates = [];
-    CALL_STATE.callSeconds = 0;
-
-    const modal = $('callModal');
-    if (modal) modal.classList.remove('active');
-}
-
-Object.assign(window, {
-    sendCallSignal: sendCallSignal,
-    startCall: startCall,
-    handleCallSignal: handleCallSignal,
-    acceptIncomingCall: acceptIncomingCall,
-    rejectIncomingCall: rejectIncomingCall,
-    hangupCall: hangupCall,
-    toggleCallMic: toggleCallMic,
-    toggleCallCamera: toggleCallCamera,
-    cleanupCall: cleanupCall
-});
 
 // ═══════════════════════════════════════════════════════════════
 // ✅ پایان — کل index.html کامل شد
 // ═══════════════════════════════════════════════════════════════
 </script>
-<!-- ═══════════════════════════════════════════════════════════════
-     پنجره تماس صوتی و تصویری
-     ═══════════════════════════════════════════════════════════════ -->
-<div class="call-modal" id="callModal" role="dialog" aria-modal="true">
-    <div class="call-header">
-        <div class="call-peer-name" id="callPeerName">کاربر</div>
-        <div class="call-status-text" id="callStatusText">در حال برقراری تماس...</div>
-    </div>
-
-    <div class="call-media-stage">
-        <div class="call-avatar-placeholder" id="callAvatarPlaceholder">؟</div>
-        <video id="remoteVideo" autoplay playsinline></video>
-        <video id="localVideo" autoplay playsinline muted></video>
-        <audio id="remoteAudio" autoplay playsinline></audio>
-    </div>
-
-    <div class="call-controls" id="callControlsOutgoing">
-        <button type="button" class="call-ctrl-btn" id="toggleMicBtn" onclick="toggleCallMic()" title="میکروفون">🎤</button>
-        <button type="button" class="call-ctrl-btn" id="toggleCamBtn" onclick="toggleCallCamera()" title="دوربین">📹</button>
-        <button type="button" class="call-ctrl-btn hangup" onclick="hangupCall(true)" title="قطع تماس">📵</button>
-    </div>
-
-    <div class="call-controls hidden" id="callControlsIncoming">
-        <button type="button" class="call-ctrl-btn accept" onclick="acceptIncomingCall()" title="پاسخ">📞</button>
-        <button type="button" class="call-ctrl-btn hangup" onclick="rejectIncomingCall()" title="رد تماس">📵</button>
-    </div>
-</div>
 </body>
 </html>
