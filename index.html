@@ -7420,32 +7420,105 @@ function compressImage(file, maxDimension, quality) {
 async function uploadFileToStorage(file, folder) {
     if (!file) throw new Error('فایل نامعتبر');
     if (!STATE.currentUser) throw new Error('کاربر وارد نشده');
+    const sessionToken = Storage.get('hg_session_token');
+    if (!sessionToken) throw new Error('نشست ورود معتبر نیست؛ دوباره وارد شوید.');
+
+    // Reserve the exact browser-reported byte size before touching Storage.
+    // The database serializes reservations per account to prevent concurrent overbooking.
+    const reserve = await sb.rpc('hg_media_reserve', {
+        p_session_token: sessionToken,
+        p_expected_bytes: file.size
+    });
+    if (reserve.error) throw new Error(reserve.error.message || 'بررسی سهمیه ناموفق بود.');
+    const reservation = reserve.data || {};
+    if (!reservation.ok || !reservation.reservation_id) {
+        throw new Error(reservation.error || 'سهمیه ذخیره‌سازی کافی نیست.');
+    }
 
     const ext = (file.name || 'file').split('.').pop() || 'bin';
     const safeExt = ext.replace(/[^a-zA-Z0-9]/g, '').substring(0, 8) || 'bin';
     const timestamp = Date.now();
     const random = Math.random().toString(36).substring(2, 8);
     const path = folder + '/' + STATE.currentUser.id + '/' + timestamp + '_' + random + '.' + safeExt;
-
-    const uploadResult = await sb.storage
-        .from(STORAGE_BUCKET)
-        .upload(path, file, {
-            cacheControl: '31536000',
-            upsert: false,
+    let uploaded = false;
+    try {
+        const uploadResult = await sb.storage.from(STORAGE_BUCKET).upload(path, file, {
+            cacheControl: '31536000', upsert: false,
             contentType: file.type || 'application/octet-stream'
         });
+        if (uploadResult.error) throw new Error(uploadResult.error.message || 'آپلود ناموفق');
+        uploaded = true;
 
-    if (uploadResult.error) {
-        throw new Error(uploadResult.error.message || 'آپلود ناموفق');
+        const commit = await sb.rpc('hg_media_commit', {
+            p_session_token: sessionToken,
+            p_reservation_id: reservation.reservation_id,
+            p_storage_provider: 'supabase',
+            p_bucket_name: STORAGE_BUCKET,
+            p_object_path: path,
+            p_size_bytes: file.size,
+            p_original_name: file.name || 'file',
+            p_mime_type: file.type || 'application/octet-stream',
+            p_message_table: 'messages',
+            p_message_id: null,
+            p_is_save_message: false
+        });
+        if (commit.error) throw new Error(commit.error.message || 'ثبت اطلاعات فایل ناموفق بود.');
+        if (!commit.data || !commit.data.ok) throw new Error((commit.data && commit.data.error) || 'ثبت اطلاعات فایل ناموفق بود.');
+
+        const urlResult = sb.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+        if (!urlResult.data || !urlResult.data.publicUrl) throw new Error('دریافت لینک ناموفق');
+        return urlResult.data.publicUrl;
+    } catch (error) {
+        // Best-effort rollback: remove an uploaded object if metadata commit failed.
+        if (uploaded) {
+            try { await sb.storage.from(STORAGE_BUCKET).remove([path]); }
+            catch (cleanupError) { console.error('[media rollback]', cleanupError); }
+        }
+        try {
+            await sb.rpc('hg_media_cancel_reservation', {
+                p_session_token: sessionToken,
+                p_reservation_id: reservation.reservation_id
+            });
+        } catch (cancelError) { console.error('[reservation cancel]', cancelError); }
+        throw error;
     }
+}
 
-    const urlResult = sb.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+function formatStorageBytes(bytes) {
+    const n = Math.max(0, Number(bytes) || 0);
+    if (n < 1024) return n + ' B';
+    const units = ['KB', 'MB', 'GB', 'TB'];
+    let value = n / 1024, i = 0;
+    while (value >= 1024 && i < units.length - 1) { value /= 1024; i++; }
+    return value.toFixed(value >= 100 ? 0 : 1) + ' ' + units[i];
+}
 
-    if (!urlResult.data || !urlResult.data.publicUrl) {
-        throw new Error('دریافت لینک ناموفق');
+async function showStorageUsage() {
+    const token = Storage.get('hg_session_token');
+    if (!token) { toast('ابتدا وارد حساب شوید', 'warning'); return; }
+    try {
+        const result = await sb.rpc('hg_media_usage', { p_session_token: token });
+        if (result.error) throw result.error;
+        const data = result.data || {};
+        if (!data.ok) throw new Error(data.error || 'دریافت سهمیه ناموفق بود.');
+        const quota = Number(data.quota_bytes) || 0;
+        const used = Number(data.used_bytes) || 0;
+        const reserved = Number(data.reserved_bytes) || 0;
+        const percent = quota ? Math.min(100, Math.round((used + reserved) * 100 / quota)) : 0;
+        const html = [
+            '<div class="modal-header"><h3 class="modal-title">☁️ فضای ذخیره‌سازی</h3><button class="modal-close" onclick="closeModalDirect()">×</button></div>',
+            '<div style="font-size:13px;color:var(--text-secondary);margin:8px 0 12px">طرح: <b>' + (data.plan === 'premium' ? 'Premium' : 'Free') + '</b></div>',
+            '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px"><b>' + formatStorageBytes(used) + ' مصرف‌شده</b><span>' + formatStorageBytes(quota) + ' کل</span></div>',
+            '<div style="height:10px;border-radius:20px;background:var(--bg-tertiary);overflow:hidden"><div style="height:100%;width:' + percent + '%;background:var(--accent);border-radius:20px"></div></div>',
+            '<div style="font-size:12px;color:var(--text-secondary);margin-top:8px">رزرو موقت آپلود: ' + formatStorageBytes(reserved) + '</div>',
+            '<div style="font-size:12px;color:var(--text-secondary);margin-top:4px">فضای آزاد: ' + formatStorageBytes(data.available_bytes) + '</div>',
+            '<p style="font-size:11px;color:var(--text-muted);line-height:1.6;margin-top:14px">در این مرحله فایل‌های ارسالی و ویس‌ها در سهمیه ثبت می‌شوند. آواتار و پس‌زمینه چت هنوز در محاسبه نیستند.</p>'
+        ].join('');
+        openModal(html);
+    } catch (e) {
+        console.error('[showStorageUsage]', e);
+        toast('خطا در دریافت فضای ذخیره‌سازی: ' + (e.message || 'نامشخص'), 'error');
     }
-
-    return urlResult.data.publicUrl;
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -8095,6 +8168,7 @@ async function openMyProfile() {
         '  <input type="text" id="editStatus" class="input" value="' + esc(u.status_emoji || '😊') + '" maxlength="2">',
         '</div>',
         '<button class="btn btn-block" onclick="saveMyProfile()">💾 ذخیره تغییرات</button>',
+        '<button class="btn btn-block btn-secondary" onclick="showStorageUsage()" style="margin-top:8px">☁️ مدیریت فضای ذخیره‌سازی</button>',
         '<button class="btn btn-block btn-secondary" onclick="closeModalDirect();openLockSettings()" style="margin-top:8px">🔒 قفل اپلیکیشن</button>',
         '<button class="btn btn-block btn-secondary" onclick="closeModalDirect();openBlockedUsersList()" style="margin-top:8px">🚫 کاربران مسدود</button>'
     ].join('');
