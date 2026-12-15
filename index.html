@@ -5953,6 +5953,9 @@ function buildMessageElement(msg) {
 
     div.innerHTML = html.join('');
     attachMessageEvents(div, msg);
+    if (msg.media_id && !msg.media_unavailable) {
+        hydratePrivateMedia(msg, div);
+    }
 
     return div;
 }
@@ -5984,20 +5987,26 @@ function buildContentHTML(content) {
 function buildMediaHTML(msg) {
     const url = msg.media_url || '';
     const type = msg.media_type || '';
+    const privateId = msg.media_id ? String(msg.media_id) : '';
+    const mediaAttr = privateId ? ' data-private-media-id="' + esc(privateId) + '"' : '';
 
+    // New media uses a short-lived URL fetched from hg-media-gateway.
+    // Legacy messages without media_id continue to use their existing URL.
     if (type.indexOf('image/') === 0) {
+        if (privateId) return '<img class="msg-media" loading="lazy" alt="تصویر"' + mediaAttr + '>';
         return '<img src="' + esc(url) + '" class="msg-media" loading="lazy" alt="تصویر" data-media-url="' + esc(encodeURIComponent(url)) + '" onclick="openMediaFromBtn(this)">';
     }
 
     if (type.indexOf('video/') === 0) {
+        if (privateId) return '<video class="msg-media" controls preload="metadata"' + mediaAttr + '></video>';
         return '<video src="' + esc(url) + '" class="msg-media" controls preload="metadata"></video>';
     }
 
     if (type.indexOf('audio/') === 0) {
         const duration = msg.media_duration ? formatDuration(msg.media_duration) : '0:00';
         return '<div class="msg-voice">' +
-            '<button class="voice-play-btn" onclick="playVoice(this)" data-url="' + esc(url) + '" aria-label="پخش">▶</button>' +
-            '<audio src="' + esc(url) + '" preload="metadata" style="display:none"></audio>' +
+            '<button class="voice-play-btn" onclick="playVoice(this)" aria-label="پخش">▶</button>' +
+            '<audio ' + (privateId ? mediaAttr : 'src="' + esc(url) + '"') + ' preload="metadata" style="display:none"></audio>' +
             '<div class="voice-wave">' +
             Array(20).fill(0).map(function () {
                 return '<span style="height:' + (4 + Math.random() * 18) + 'px"></span>';
@@ -6008,7 +6017,63 @@ function buildMediaHTML(msg) {
     }
 
     // ─── فایل ───
+    if (privateId) return '<a target="_blank" rel="noopener noreferrer" class="msg-media"' + mediaAttr + ' style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--surface-2);border-radius:8px;text-decoration:none;color:var(--accent);font-size:13px;margin-top:6px">📎 دریافت فایل</a>';
     return '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" class="msg-media" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--surface-2);border-radius:8px;text-decoration:none;color:var(--accent);font-size:13px;margin-top:6px">📎 دانلود فایل</a>';
+}
+
+const _privateMediaUrlCache = new Map();
+const PRIVATE_MEDIA_URL_CACHE_MS = 45000;
+
+async function getPrivateMediaUrl(mediaId) {
+    const key = String(mediaId || '');
+    if (!key) throw new Error('شناسه رسانه موجود نیست.');
+    const cached = _privateMediaUrlCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return cached.url;
+    if (!sb) throw new Error('اتصال به سرویس برقرار نیست.');
+    const sessionToken = Storage.get('hg_session_token');
+    if (!sessionToken) throw new Error('نشست ورود معتبر نیست؛ دوباره وارد شوید.');
+
+    const result = await sb.functions.invoke('hg-media-gateway', {
+        body: { action: 'get_media_url', session_token: sessionToken, media_id: key }
+    });
+    if (result.error) throw new Error(result.error.message || 'دریافت لینک امن رسانه ناموفق بود.');
+    const data = result.data || {};
+    if (!data.ok) throw new Error(data.error || 'دسترسی به این رسانه تأیید نشد.');
+    const signedUrl = data.signed_url || data.signedUrl || data.url || (data.data && (data.data.signed_url || data.data.url));
+    if (!signedUrl || !/^https:\/\//i.test(signedUrl)) throw new Error('درگاه، لینک موقت معتبر برنگرداند.');
+    _privateMediaUrlCache.set(key, { url: signedUrl, expiresAt: Date.now() + PRIVATE_MEDIA_URL_CACHE_MS });
+    return signedUrl;
+}
+
+async function hydratePrivateMedia(msg, messageElement) {
+    if (!msg || !msg.media_id || !messageElement) return;
+    const targets = messageElement.querySelectorAll('[data-private-media-id]');
+    if (!targets.length) return;
+    try {
+        const url = await getPrivateMediaUrl(msg.media_id);
+        targets.forEach(function (el) {
+            if (!el.isConnected) return;
+            const tag = el.tagName.toLowerCase();
+            if (tag === 'img') {
+                el.src = url;
+                el.dataset.mediaUrl = encodeURIComponent(url);
+                el.onclick = function () { openMediaFromBtn(el); };
+            } else if (tag === 'video' || tag === 'audio') {
+                el.src = url;
+                if (typeof el.load === 'function') el.load();
+            } else if (tag === 'a') {
+                el.href = url;
+            }
+            el.removeAttribute('data-private-media-id');
+        });
+    } catch (error) {
+        console.warn('[private media]', error);
+        targets.forEach(function (el) {
+            if (el.isConnected && el.tagName.toLowerCase() !== 'audio') {
+                el.textContent = 'دریافت امن رسانه ناموفق بود؛ دوباره پیام را باز کنید.';
+            }
+        });
+    }
 }
 
 function openMediaFromBtn(el) {
@@ -7466,69 +7531,101 @@ async function reserveMediaQuotaWithCleanup(sessionToken, expectedBytes, onProgr
     throw new Error('پس از حذف فایل‌های قدیمی هنوز فضای کافی آزاد نشده است. فایل کوچک‌تری انتخاب کنید یا بخشی از فایل‌ها را دستی حذف کنید.');
 }
 
+async function invokeMediaGateway(body) {
+    const result = await sb.functions.invoke('hg-media-gateway', { body: body });
+    if (result.error) {
+        let payload = result.data || null;
+        try {
+            const response = result.error.context;
+            if (response && typeof response.clone === 'function') payload = await response.clone().json();
+        } catch (e) {}
+        const message = (payload && (payload.error || payload.message)) || result.error.message || 'خطای درگاه رسانه';
+        const error = new Error(message);
+        error.payload = payload || {};
+        throw error;
+    }
+    if (!result.data || result.data.ok !== true) {
+        const payload = result.data || {};
+        const error = new Error(payload.error || 'درگاه رسانه درخواست را نپذیرفت.');
+        error.payload = payload;
+        throw error;
+    }
+    return result.data;
+}
+
+async function createMediaUploadWithCleanup(sessionToken, file, onProgress) {
+    const createRequest = function () {
+        return invokeMediaGateway({
+            action: 'create_upload',
+            session_token: sessionToken,
+            file_size: file.size,
+            mime_type: file.type || 'application/octet-stream',
+            file_name: file.name || 'file'
+        });
+    };
+
+    try {
+        return await createRequest();
+    } catch (firstError) {
+        const detail = String((firstError.payload && (firstError.payload.reason || firstError.payload.error)) || firstError.message || '').toLowerCase();
+        if (detail.indexOf('quota') === -1 && detail.indexOf('سهمیه') === -1 && detail.indexOf('فضای ذخیره') === -1) throw firstError;
+
+        // Preserve the existing server-side FIFO cleanup path. The temporary
+        // preflight reservation is cancelled before the gateway creates its own.
+        if (typeof onProgress === 'function') onProgress('سهمیه پر است؛ در حال آزادسازی فضای فایل‌های قدیمی...');
+        const preflight = await reserveMediaQuotaWithCleanup(sessionToken, file.size, onProgress);
+        await sb.rpc('hg_media_cancel_reservation', {
+            p_session_token: sessionToken,
+            p_reservation_id: preflight.reservation_id
+        });
+        return await createRequest();
+    }
+}
+
 async function uploadFileToStorage(file, folder, onProgress) {
     if (!file) throw new Error('فایل نامعتبر');
     if (!STATE.currentUser) throw new Error('کاربر وارد نشده');
     const sessionToken = Storage.get('hg_session_token');
     if (!sessionToken) throw new Error('نشست ورود معتبر نیست؛ دوباره وارد شوید.');
+    if (file.size > 50 * 1024 * 1024) throw new Error('حداکثر حجم مجاز هر فایل ۵۰ مگابایت است.');
 
-    // Reserve quota first. If full, the server queues/deletes eligible old files,
-    // then this function retries the reservation before any new Storage upload.
-    const reservation = await reserveMediaQuotaWithCleanup(sessionToken, file.size, onProgress);
-
-    const ext = (file.name || 'file').split('.').pop() || 'bin';
-    const safeExt = ext.replace(/[^a-zA-Z0-9]/g, '').substring(0, 8) || 'bin';
-    const timestamp = Date.now();
-    const random = Math.random().toString(36).substring(2, 8);
-    const path = folder + '/' + STATE.currentUser.id + '/' + timestamp + '_' + random + '.' + safeExt;
-    let uploaded = false;
-    try {
-        const uploadResult = await sb.storage.from(STORAGE_BUCKET).upload(path, file, {
-            cacheControl: '31536000', upsert: false,
-            contentType: file.type || 'application/octet-stream'
-        });
-        if (uploadResult.error) throw new Error(uploadResult.error.message || 'آپلود ناموفق');
-        uploaded = true;
-
-        const commit = await sb.rpc('hg_media_commit', {
-            p_session_token: sessionToken,
-            p_reservation_id: reservation.reservation_id,
-            p_storage_provider: 'supabase',
-            p_bucket_name: STORAGE_BUCKET,
-            p_object_path: path,
-            p_size_bytes: file.size,
-            p_original_name: file.name || 'file',
-            p_mime_type: file.type || 'application/octet-stream',
-            p_message_table: 'messages',
-            p_message_id: null,
-            p_is_save_message: false
-        });
-        if (commit.error) throw new Error(commit.error.message || 'ثبت اطلاعات فایل ناموفق بود.');
-        if (!commit.data || !commit.data.ok) throw new Error((commit.data && commit.data.error) || 'ثبت اطلاعات فایل ناموفق بود.');
-
-        const urlResult = sb.storage.from(STORAGE_BUCKET).getPublicUrl(path);
-        if (!urlResult.data || !urlResult.data.publicUrl) throw new Error('دریافت لینک ناموفق');
-        if (!commit.data.media_id) {
-            throw new Error('شناسه فایل در فهرست ذخیره‌سازی برگردانده نشد.');
-        }
-        return {
-            url: urlResult.data.publicUrl,
-            mediaId: commit.data.media_id
-        };
-    } catch (error) {
-        // Best-effort rollback: remove an uploaded object if metadata commit failed.
-        if (uploaded) {
-            try { await sb.storage.from(STORAGE_BUCKET).remove([path]); }
-            catch (cleanupError) { console.error('[media rollback]', cleanupError); }
-        }
-        try {
-            await sb.rpc('hg_media_cancel_reservation', {
-                p_session_token: sessionToken,
-                p_reservation_id: reservation.reservation_id
-            });
-        } catch (cancelError) { console.error('[reservation cancel]', cancelError); }
-        throw error;
+    if (typeof onProgress === 'function') onProgress('در حال آماده‌سازی آپلود امن...');
+    const created = await createMediaUploadWithCleanup(sessionToken, file, onProgress);
+    if (!created.bucket || !created.path || !created.token || !created.reservation_id) {
+        throw new Error('پاسخ درگاه برای شروع آپلود ناقص است.');
     }
+
+    if (typeof onProgress === 'function') onProgress('در حال بارگذاری فایل...');
+    const uploadResult = await sb.storage.from(created.bucket).uploadToSignedUrl(
+        created.path,
+        created.token,
+        file,
+        { contentType: file.type || 'application/octet-stream', cacheControl: '31536000' }
+    );
+    if (uploadResult.error) throw new Error(uploadResult.error.message || 'آپلود فایل ناموفق بود.');
+
+    if (typeof onProgress === 'function') onProgress('در حال تأیید و ثبت فایل...');
+    const finalized = await invokeMediaGateway({
+        action: 'finalize_upload',
+        session_token: sessionToken,
+        reservation_id: created.reservation_id,
+        path: created.path,
+        file_name: file.name || created.original_name || 'file'
+    });
+    if (!finalized.media_id) throw new Error('شناسه رسانه از درگاه دریافت نشد.');
+
+    // Keep the legacy public-object URL as a path reference for the current
+    // gateway's message-link verification. Rendering uses only signed URLs.
+    const publicUrlResult = sb.storage.from(created.bucket).getPublicUrl(created.path);
+    const publicUrl = publicUrlResult && publicUrlResult.data && publicUrlResult.data.publicUrl;
+    if (!publicUrl) throw new Error('ساخت شناسه مسیر فایل ناموفق بود.');
+
+    return {
+        url: publicUrl,
+        mediaId: finalized.media_id,
+        sizeBytes: finalized.size_bytes || file.size,
+        mimeType: finalized.mime_type || file.type || 'application/octet-stream'
+    };
 }
 
 function formatStorageBytes(bytes) {
@@ -7581,7 +7678,8 @@ async function createAndSendMediaMessage(mediaData) {
         content: mediaData.content || null,
         media_url: mediaData.media_url,
         media_type: mediaData.media_type,
-        media_duration: mediaData.media_duration || 0
+        media_duration: mediaData.media_duration || 0,
+        media_id: mediaData.media_id || null
     };
 
     if (STATE.replyTarget) {
