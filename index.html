@@ -4125,7 +4125,10 @@ async function logout() {
         Storage.remove('user_id');
         Storage.remove('hg_session_token');
         // شناسه دستگاه عمداً حفظ می‌شود تا خروج، محدودیت یک حساب برای هر دستگاه را دور نزند.
+        // پاک‌سازی داده‌های نشست؛ شناسهٔ پایدار دستگاه باید باقی بماند.
+        const persistentDeviceId = getHideGramDeviceId();
         Storage.clear();
+        try { localStorage.setItem('hidegram_device_id_v1', persistentDeviceId); } catch (e) {}
     } catch (e) { console.warn('[logout]', e); }
     location.reload();
 }
