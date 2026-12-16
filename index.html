@@ -7758,61 +7758,42 @@ async function createMediaUploadWithCleanup(sessionToken, file, onProgress) {
 }
 
 async function putFileToDrive(uploadUrl, file, onProgress) {
-    if (!uploadUrl || !/^https:\/\//i.test(uploadUrl)) {
-        throw new Error('آدرس موقت آپلود Google Drive معتبر نیست.');
+    // This URL is a short-lived, one-use HideGram Gateway ticket URL;
+    // the browser must never receive Google's private upload session URL.
+    if (!uploadUrl || !/^https:\/\//i.test(uploadUrl) ||
+        !uploadUrl.includes('/functions/v1/hg-media-gateway?upload_ticket=')) {
+        throw new Error('آدرس امن آپلود Gateway معتبر نیست.');
     }
 
     return await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-
         xhr.open('PUT', uploadUrl, true);
-        xhr.setRequestHeader(
-            'Content-Type',
-            file.type || 'application/octet-stream'
-        );
+        xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+        xhr.timeout = 240000;
 
         xhr.upload.onprogress = function (event) {
-            if (
-                event.lengthComputable &&
-                typeof onProgress === 'function'
-            ) {
-                const percent = Math.round(
-                    (event.loaded / event.total) * 100
-                );
-                onProgress('در حال ارسال مستقیم به Drive: ' + percent + '%');
+            if (event.lengthComputable && typeof onProgress === 'function') {
+                const percent = Math.round((event.loaded / event.total) * 100);
+                onProgress('در حال ارسال امن فایل از طریق Gateway: ' + percent + '%');
             }
         };
 
         xhr.onload = function () {
-            if (xhr.status < 200 || xhr.status >= 300) {
-                reject(new Error(
-                    'آپلود Google Drive ناموفق بود. کد پاسخ: ' + xhr.status
-                ));
+            let data = {};
+            try { data = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+            if (xhr.status < 200 || xhr.status >= 300 || data.ok !== true || !data.id) {
+                reject(new Error(data.error || ('آپلود امن Drive ناموفق بود. کد پاسخ: ' + xhr.status)));
                 return;
             }
-
-            try {
-                const data = JSON.parse(xhr.responseText || '{}');
-                if (!data.id) {
-                    reject(new Error('شناسه فایل از Google Drive دریافت نشد.'));
-                    return;
-                }
-                resolve(data);
-            } catch (_) {
-                reject(new Error('پاسخ Google Drive قابل خواندن نیست.'));
-            }
+            resolve(data);
         };
-
         xhr.onerror = function () {
-            reject(new Error(
-                'ارتباط مستقیم با Google Drive برقرار نشد؛ تنظیمات CORS یا شبکه را بررسی کنید.'
-            ));
+            reject(new Error('ارتباط با درگاه امن آپلود برقرار نشد؛ وضعیت شبکه و Edge Function را بررسی کنید.'));
         };
-
-        xhr.onabort = function () {
-            reject(new Error('آپلود فایل لغو شد.'));
+        xhr.ontimeout = function () {
+            reject(new Error('زمان آپلود به پایان رسید. اتصال را بررسی و دوباره تلاش کنید.'));
         };
-
+        xhr.onabort = function () { reject(new Error('آپلود فایل لغو شد.')); };
         xhr.send(file);
     });
 }
@@ -7883,7 +7864,7 @@ async function uploadFileToStorage(file, folder, onProgress) {
         }
 
         if (typeof onProgress === 'function') {
-            onProgress('در حال ارسال مستقیم فایل به Google Drive...');
+            onProgress('در حال ارسال فایل به درگاه امن HideGram...');
         }
 
         const driveResult = await putFileToDrive(
