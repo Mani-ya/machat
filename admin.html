@@ -5448,7 +5448,8 @@ function renderDriveSlots() {
             '<div class="drive-slot-meta"><div><small>فضای استفاده‌شده</small><strong id="driveUsed' + slot + '">—</strong></div>' +
             '<div><small>ظرفیت کل</small><strong id="driveCapacity' + slot + '">—</strong></div></div>' +
             '<div class="drive-slot-actions"><button class="btn btn-primary" onclick="connectGoogleDriveSlot(' + slot + ')">🔗 اتصال حساب</button>' +
-            '<button class="btn btn-secondary" onclick="connectGoogleDriveSlot(' + slot + ', true)">↻ اتصال مجدد</button></div></article>';
+            '<button class="btn btn-secondary" onclick="connectGoogleDriveSlot(' + slot + ', true)">↻ اتصال مجدد</button>' +
+            '<button class="btn btn-secondary" id="driveTestBtn' + slot + '" onclick="testGoogleDriveSlot(' + slot + ')">✓ آزمایش اتصال</button></div></article>';
     }
     grid.innerHTML = html;
 }
@@ -5456,7 +5457,7 @@ function renderDriveSlots() {
 async function loadDriveAccounts() {
     renderDriveSlots();
     const notice = $('driveConnectionNotice');
-    if (notice) notice.textContent = 'جایگاه‌ها آماده‌اند. تابع فعلی OAuth فقط شروع اتصال را پشتیبانی می‌کند؛ برای نمایش ایمیل، وضعیت و ظرفیت زنده باید عملیات فهرست حساب‌ها در Edge Function اضافه شود.';
+    if (notice) notice.textContent = 'برای هر حساب متصل، «آزمایش اتصال» توکن ذخیره‌شده و دسترسی خواندنی به Google Drive را بررسی می‌کند. ظرفیت و میزان مصرف هنوز از Google دریافت نمی‌شود.';
 }
 
 async function connectGoogleDriveSlot(slotNo, reconnect) {
@@ -5497,6 +5498,58 @@ async function connectGoogleDriveSlot(slotNo, reconnect) {
     }
 }
 
+async function testGoogleDriveSlot(slotNo) {
+    const token = getHideGramSessionTokenForDrive();
+    if (!token) {
+        toast('نشست مدیر معتبر نیست؛ دوباره از پنل مدیریت وارد شو.', 'warning', 6000);
+        return;
+    }
+    if (!sb) { toast('اتصال به Supabase برقرار نیست.', 'error'); return; }
+    if (!Number.isInteger(slotNo) || slotNo < 1 || slotNo > 7) {
+        toast('شماره جایگاه حساب معتبر نیست.', 'error');
+        return;
+    }
+
+    const button = $('driveTestBtn' + slotNo);
+    const status = $('driveStatus' + slotNo);
+    const email = $('driveEmail' + slotNo);
+    if (button) button.disabled = true;
+    if (status) status.textContent = '🟡 در حال آزمایش…';
+
+    try {
+        const result = await sb.functions.invoke('hg-google-drive-oauth', {
+            body: { action: 'check_connection', admin_token: token, slot_no: slotNo }
+        });
+
+        if (result.error) {
+            let message = result.error.message || 'آزمایش اتصال ناموفق بود.';
+            try {
+                const response = result.error.context;
+                if (response && typeof response.clone === 'function') {
+                    const payload = await response.clone().json();
+                    message = payload.error || payload.message || message;
+                }
+            } catch (e) {}
+            throw new Error(message);
+        }
+
+        const data = result.data || {};
+        if (!data.ok || data.connection_status !== 'connected' || data.drive_api_accessible !== true) {
+            throw new Error(data.error || data.message || 'سرور موفقیت آزمایش دسترسی Google Drive را تأیید نکرد.');
+        }
+
+        if (status) status.textContent = '🟢 اتصال سالم';
+        if (email && data.google_email) email.textContent = data.google_email;
+        toast('اتصال حساب ' + (data.google_email || slotNo) + ' با موفقیت آزمایش شد.', 'success', 6000);
+    } catch (e) {
+        console.error('[Google Drive connection test]', e);
+        if (status) status.textContent = '🔴 آزمایش ناموفق';
+        toast('آزمایش اتصال ناموفق بود: ' + (e.message || 'خطای نامشخص'), 'error', 8000);
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
+
 /* ═══════════════════════════════════════════════════════════════
    ۵۵. Final Init — اطمینان از صحت و آماده‌سازی
    ═══════════════════════════════════════════════════════════════ */
@@ -5526,7 +5579,7 @@ function finalVerification() {
         // بخش ۶
         'handleClearPrivateMessages', 'handleClearGroupMessages',
         'handleClearAllMessages', 'handleClearReports',
-        'loadDriveAccounts', 'renderDriveSlots', 'connectGoogleDriveSlot', 'getHideGramSessionTokenForDrive',
+        'loadDriveAccounts', 'renderDriveSlots', 'connectGoogleDriveSlot', 'testGoogleDriveSlot', 'getHideGramSessionTokenForDrive',
         'loadAudit', 'renderAuditList', 'handleChangePassword',
         // Utility
         'esc', 'formatDate', 'formatTime', 'formatDateTime', 'formatRelativeTime',
