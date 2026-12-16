@@ -5425,11 +5425,14 @@ if (document.readyState === 'loading') {
 
 /* Google Drive Manager — OAuth slots */
 function getHideGramSessionTokenForDrive() {
+    // Google Drive OAuth must use the same admin session as this panel.
+    // STATE.token is populated by the panel's own login/session manager.
     try {
-        const raw = localStorage.getItem('chat_hg_session_token');
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        return typeof parsed === 'string' ? parsed : null;
+        if (typeof STATE !== 'undefined' && typeof STATE.token === 'string' && STATE.token.length >= 16) {
+            return STATE.token;
+        }
+        const stored = sessionStorage.getItem('admin_token');
+        return stored && stored.length >= 16 ? stored : null;
     } catch (e) { return null; }
 }
 
@@ -5459,7 +5462,7 @@ async function loadDriveAccounts() {
 async function connectGoogleDriveSlot(slotNo, reconnect) {
     const token = getHideGramSessionTokenForDrive();
     if (!token) {
-        toast('برای اتصال Drive، ابتدا در همین مرورگر وارد حساب HideGram دارای دسترسی مدیر شو.', 'warning', 6000);
+        toast('نشست مدیر معتبر نیست؛ دوباره از پنل مدیریت وارد شو.', 'warning', 6000);
         return;
     }
     if (!sb) { toast('اتصال به Supabase برقرار نیست.', 'error'); return; }
@@ -5468,7 +5471,7 @@ async function connectGoogleDriveSlot(slotNo, reconnect) {
     btns.forEach(function (b) { b.disabled = true; });
     try {
         const result = await sb.functions.invoke('hg-google-drive-oauth', {
-            body: { action: 'start', session_token: token, slot_no: slotNo }
+            body: { action: 'start', admin_token: token, slot_no: slotNo }
         });
         if (result.error) {
             let message = result.error.message || 'شروع اتصال Google ناموفق بود.';
