@@ -1,0 +1,90 @@
+name: Build Complete Android APK
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Prepare web assets (no code changes)
+        run: |
+          mkdir -p www
+          cp -r index.html admin.html manifest.json sw.js supabase.min.js www/ 2>/dev/null || true
+
+      - name: Initialize Capacitor & Android project
+        run: |
+          if [ ! -f package.json ]; then
+            npm init -y
+          fi
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "HideGram" "net.de5.hidegram" --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: Configure Android permissions (Internet, Camera, Audio, Storage)
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.CAMERA" "$MANIFEST"; then
+            sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />\n    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n    <application|' "$MANIFEST"
+          fi
+          sed -i 's|android:usesCleartextTraffic="true"||g' "$MANIFEST"
+          sed -i 's|<application|<application android:usesCleartextTraffic="true"|' "$MANIFEST"
+
+      - name: Generate signing keystore (for Release APK)
+        run: |
+          keytool -genkeypair -v -keystore android/app/hidegram-release.jks -alias hidegram -keyalg RSA -keysize 2048 -validity 10000 -storepass hidegram123 -keypass hidegram123 -dname "CN=HideGram, OU=App, O=HideGram, L=Net, S=Net, C=US"
+
+      - name: Configure Gradle signing for Release APK
+        run: |
+          cat << 'EOF' >> android/app/build.gradle
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file('hidegram-release.jks')
+                      storePassword 'hidegram123'
+                      keyAlias 'hidegram'
+                      keyPassword 'hidegram123'
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                      shrinkResources false
+                  }
+              }
+          }
+          EOF
+
+      - name: Build Signed Release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HideGram-Complete-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
