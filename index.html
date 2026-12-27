@@ -2393,6 +2393,101 @@
                 transition-duration: 0.01ms !important;
             }
         }
+        @media print {
+            .sidebar, .input-area, .chat-header, .pin-bar, .chat-banner, .recording-bar {
+                display: none !important;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        /* ─── استایل‌های ربات ─── */
+        .bot-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 700;
+            background: var(--accent-light);
+            color: var(--accent);
+            border: 1px solid var(--accent);
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+
+        .bot-commands-bar {
+            display: flex;
+            gap: 6px;
+            padding: 8px 16px;
+            overflow-x: auto;
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .bot-cmd-chip {
+            flex: 0 0 auto;
+            padding: 5px 12px;
+            border-radius: var(--radius-full);
+            border: 1px solid var(--accent);
+            background: var(--accent-light);
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .bot-cmd-chip:hover {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .bot-start-overlay {
+            display: flex;
+            justify-content: center;
+            padding: 10px 16px;
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .bot-inline-keyboard {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .bot-inline-row {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .bot-inline-btn {
+            flex: 1;
+            min-width: 90px;
+            padding: 7px 10px;
+            border-radius: var(--radius-sm);
+            background: var(--surface-2);
+            color: var(--text);
+            font-size: 12px;
+            font-weight: 600;
+            border: 1px solid var(--border-3);
+        }
+
+        .bot-inline-btn:hover:not(:disabled) {
+            background: var(--accent);
+            color: #fff;
+            border-color: var(--accent);
+        }
     </style>
 </head>
 <body>
@@ -2632,6 +2727,18 @@
         <div class="chat-banner warning" id="editPreview">
             <span style="flex:1">✏️ حالت ویرایش</span>
             <button class="chat-banner-close" onclick="cancelEdit()" aria-label="بستن">×</button>
+        </div>
+
+        <!-- ─── دکمه START چت خصوصی ربات ─── -->
+        <div class="bot-start-overlay hidden" id="botStartOverlay">
+            <button type="button" class="btn btn-sm" id="botStartBtn" onclick="startBotChat()">START</button>
+        </div>
+
+        <!-- ─── نوار دستورات سریع ربات (/) ─── -->
+        <div class="bot-commands-bar hidden" id="botCommandsBar">
+            <button type="button" class="bot-cmd-chip" onclick="sendBotCommand('/start')">/start</button>
+            <button type="button" class="bot-cmd-chip" onclick="sendBotCommand('/help')">/help</button>
+            <button type="button" class="bot-cmd-chip" onclick="sendBotCommand('/ping')">/ping</button>
         </div>
 
         <!-- ─── نوار ضبط ویس ─── -->
@@ -5178,6 +5285,9 @@ async function openChat(type, targetId) {
 
         // ─── لود پیام‌ها ───
         await loadMessages(roomId, 0);
+        const isBotChat = type === 'private' && Boolean(otherUser && otherUser.is_bot);
+const hasMessages = (STATE.loadedMessageIds && STATE.loadedMessageIds.size > 0);
+syncBotChatUI(isBotChat, hasMessages);
 
         if (STATE._chatOpenToken !== myToken) return;
 
@@ -5882,7 +5992,11 @@ function renderMessages(messages, prepend) {
    ═══════════════════════════════════════════════════════════════ */
 function buildMessageElement(msg) {
     if (!msg || !msg.id) return null;
+const senderName = msg.sender_name || 'کاربر';
+const isBotSender = msg.sender_type === 'bot' || Boolean(msg.sender_bot_id);
+const botBadgeHtml = isBotSender ? '<span class="bot-badge">BOT</span>' : '';
 
+html.push('<div class="msg-sender">' + esc(senderName) + botBadgeHtml + '</div>');
     const isMe = msg.sender_id === STATE.currentUser.id;
     const isGroup = STATE.currentChatType === 'group';
     const div = document.createElement('div');
@@ -8065,6 +8179,7 @@ async function createAndSendMediaMessage(mediaData) {
         room_id: STATE.currentRoom.roomId,
         sender_id: STATE.currentUser.id,
         sender_name: STATE.currentUser.display_name,
+        sender_type: STATE.currentUser.is_bot ? 'bot' : 'user',
         content: mediaData.content || null,
         media_url: mediaData.media_url,
         media_type: mediaData.media_type,
@@ -8080,7 +8195,6 @@ async function createAndSendMediaMessage(mediaData) {
     if (result.error) throw result.error;
 
     if (result.data) {
-        // Attach the exact metadata ID returned by this upload; do not infer it from the URL.
         const mediaId = mediaData.media_id;
         if (mediaId) {
             const sessionToken = Storage.get('hg_session_token');
@@ -8113,6 +8227,30 @@ async function createAndSendMediaMessage(mediaData) {
     return result.data;
 }
 
+async function startBotChat() {
+    const overlay = $('botStartOverlay');
+    if (overlay) overlay.classList.add('hidden');
+    await sendBotCommand('/start');
+}
+
+async function sendBotCommand(command) {
+    if (!STATE.currentRoom || !STATE.currentUser) return;
+    const input = $('messageInput');
+    if (!input) return;
+    input.value = command;
+    await sendCurrentMessage();
+}
+
+function syncBotChatUI(isBotChat, hasMessages) {
+    const startOverlay = $('botStartOverlay');
+    const cmdBar = $('botCommandsBar');
+    if (startOverlay) {
+        startOverlay.classList.toggle('hidden', !(isBotChat && !hasMessages));
+    }
+    if (cmdBar) {
+        cmdBar.classList.toggle('hidden', !isBotChat);
+    }
+}
 /* ═══════════════════════════════════════════════════════════════
    ۸۵. Toastهای لودینگ
    ═══════════════════════════════════════════════════════════════ */
