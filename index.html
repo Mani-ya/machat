@@ -10876,7 +10876,62 @@ console.log(
     '%c💬 Chat App v' + APP_VERSION + ' — Loaded',
     'background:#5288c1;color:#fff;padding:6px 12px;border-radius:4px;font-size:14px;font-weight:bold'
 );
+function renderBotReplyMarkup(msg, onCallback) {
+  const markup = msg.reply_markup;
+  if (!markup?.inline_keyboard?.length) return null;
 
+  const box = document.createElement("div");
+  box.className = "bot-inline-keyboard";
+
+  for (const row of markup.inline_keyboard) {
+    const rowEl = document.createElement("div");
+    rowEl.className = "bot-inline-row";
+
+    for (const btn of row) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "bot-inline-btn";
+      el.textContent = btn.text;
+
+      if (btn.url) {
+        el.onclick = () => window.open(btn.url, "_blank", "noopener,noreferrer");
+      } else if (btn.callback_data) {
+        el.onclick = async () => {
+          el.disabled = true;
+          try {
+            await onCallback({
+              message_id: msg.id,
+              room_id: msg.room_id,
+              bot_id: msg.sender_bot_id,
+              data: btn.callback_data,
+            });
+          } finally {
+            el.disabled = false;
+          }
+        };
+      }
+      rowEl.appendChild(el);
+    }
+    box.appendChild(rowEl);
+  }
+  return box;
+}
+
+async function sendCallbackQuery({ message_id, room_id, bot_id, data }) {
+  if (!bot_id) return;
+  await supabase.from("bot_updates").insert({
+    bot_id,
+    event_type: "callback_query",
+    payload: {
+      callback_query: {
+        id: crypto.randomUUID(),
+        from: { id: currentUser.id, is_bot: false },
+        message: { message_id, chat: { id: room_id } },
+        data,
+      },
+    },
+  });
+}
 // ═══════════════════════════════════════════════════════════════
 // ✅ پایان — کل index.html کامل شد
 // ═══════════════════════════════════════════════════════════════
